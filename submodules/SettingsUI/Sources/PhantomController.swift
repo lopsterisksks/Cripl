@@ -26,7 +26,7 @@ private enum PhantomStrings {
     static var frame: String { ru ? "Рамка аватара" : "Avatar Frame" }
     static var badge: String { ru ? "Значок PHANTOM" : "PHANTOM Badge" }
     static var glow: String { ru ? "Свечение" : "Glow" }
-    static var lookFooter: String { ru ? "Только на этом устройстве. Значки PHANTOM не имитируют отметку проверки Telegram." : "This device only. PHANTOM badges never imitate Telegram's verification mark." }
+    static var lookFooter: String { ru ? "Только на этом устройстве." : "This device only." }
     static var profileHeader: String { ru ? "МОЙ ПРОФИЛЬ (ЛОКАЛЬНО)" : "MY PROFILE (LOCAL)" }
     static var name: String { ru ? "Имя" : "Name" }
     static var bio: String { ru ? "Описание" : "Bio" }
@@ -49,8 +49,8 @@ private enum PhantomStrings {
     static var economyPage: String { ru ? "Звёзды и GRAM" : "Stars & GRAM" }
     static var giftsPage: String { ru ? "NFT и подарки" : "NFT & Gifts" }
     static var historyPage: String { ru ? "История операций" : "Transaction History" }
-    static var visualOnly: String { ru ? "Только визуальный баланс PHANTOM. Реальные Stars и GRAM не затрагиваются." : "PHANTOM visual balance only. Real Stars and GRAM are untouched." }
-    static var giftFooter: String { ru ? "Подарки и NFT здесь только локальные. Они не создают Telegram-подарок и не меняют владельца NFT." : "Gifts and NFTs here are local only. They do not create Telegram gifts or change NFT ownership." }
+    static var visualOnly: String { ru ? "Баланс хранится только на этом устройстве." : "Balance is stored on this device only." }
+    static var giftFooter: String { ru ? "Подарки и NFT хранятся только на этом устройстве." : "Gifts and NFTs are stored on this device only." }
     static var empty: String { ru ? "Не задано" : "Not set" }
     static var off: String { ru ? "Нет" : "None" }
     static var starsTitle: String { "Stars · PHANTOM" }
@@ -76,8 +76,10 @@ private enum PhantomStrings {
     static var pinned: String { ru ? "Закреплён" : "Pinned" }
     static var notPinned: String { ru ? "Не закреплён" : "Not pinned" }
     static var inventory: String { ru ? "инвентарь PHANTOM" : "PHANTOM inventory" }
+    static var starsOperations: String { ru ? "Мои операции звёзд" : "My Stars operations" }
+    static var tonOperations: String { ru ? "Мои операции GRAM" : "My GRAM operations" }
     static var historyEmpty: String { ru ? "История пока пуста" : "No history yet" }
-    static var notEnough: String { ru ? "Недостаточно визуальных Stars или подарок уже получен." : "Not enough visual Stars, or the gift is already owned." }
+    static var notEnough: String { ru ? "Недостаточно звёзд или подарок уже есть." : "Not enough Stars, or the gift is already owned." }
 }
 
 private final class PhantomArguments {
@@ -146,12 +148,12 @@ private enum PhantomRow {
     static let track: Int32 = 41, openTrack: Int32 = 44
     // The list is sorted by stableId, so the ids below follow the on-screen order of every page.
     static let economy: Int32 = 64, gifts: Int32 = 65
-    static let starsBalance: Int32 = 54, tonBalance: Int32 = 55, openCard: Int32 = 56, addOperation: Int32 = 57, history: Int32 = 58, addNFT: Int32 = 66, myGifts: Int32 = 67
+    static let starsBalance: Int32 = 54, tonBalance: Int32 = 55, openCard: Int32 = 56, addOperation: Int32 = 57, history: Int32 = 58, historyStars: Int32 = 59, historyTon: Int32 = 63, addNFT: Int32 = 66, myGifts: Int32 = 67, sendNFT: Int32 = 68
     static let buyGiftBase: Int32 = 100        // 100 ..< 300: one row per catalog gift
     static let myGiftBase: Int32 = 500           // 500 ..< 700: one row per owned gift on the "My gifts" page
     static let manageGiftBase: Int32 = 300     // 300 ..< 500: wear (even) and pin (odd) rows, two per owned gift
     static let reset: Int32 = 71
-    static let localPremium: Int32 = 26
+    static let localPremium: Int32 = 36
     static let back: Int32 = 1
     static let pageProfile: Int32 = 61, pageLook: Int32 = 62, pageMusic: Int32 = 63
 }
@@ -186,7 +188,7 @@ private func phantomAccessLabel() -> String {
     }
 }
 
-private enum PhantomPage { case hub, look, profile, music, economy, gifts, myGifts, history }
+private enum PhantomPage { case hub, look, profile, music, economy, gifts, myGifts, history, historyStars, historyTon }
 
 private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
     let s = PhantomStore.shared
@@ -218,7 +220,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.frame, PhantomStrings.frame, v(.frame, PhantomStrings.off), "circle.dashed", 5))
         e.append(.row(PhantomRow.badge, PhantomStrings.badge, v(.badge, PhantomStrings.off), "moon.stars.fill", 2))
         e.append(.toggle(24, PhantomStrings.glow, s.bool(.glow, default: true), PhantomStore.Key.glow.rawValue))
-        e.append(.row(PhantomRow.localPremium, "Локальный Premium", PhantomLocalPremium.isOn ? "Вкл." : "Выкл.", "star.circle.fill", 4))
     case .profile:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(30, PhantomStrings.profileHeader))
@@ -227,6 +228,7 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.status, PhantomStrings.status, v(.ownStatus), "bubble.left.fill", 4))
         e.append(.row(PhantomRow.number, PhantomStrings.number, v(.ownNumber), "phone.fill", 4))
         e.append(.row(PhantomRow.username, PhantomStrings.username, v(.ownUsername), "at", 3))
+        e.append(.row(PhantomRow.localPremium, "Premium", PhantomLocalPremium.isOn ? "Вкл." : "Выкл.", "star.circle.fill", 4))
     case .music:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(40, PhantomStrings.musicHeader))
@@ -242,7 +244,9 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.tonBalance, PhantomStrings.tonTitle, String(format: "%.2f GRAM", s.visualTonBalance), "brand:ton", 3))
         e.append(.row(PhantomRow.openCard, PhantomStrings.cardTitle, "", "creditcard.fill", 5))
         e.append(.row(PhantomRow.addOperation, PhantomStrings.addOperation, "", "plus.circle.fill", 4))
-        e.append(.row(PhantomRow.history, PhantomStrings.historyPage, "", "clock.arrow.circlepath", 1))
+        e.append(.row(PhantomRow.historyStars, PhantomStrings.starsOperations, "", "brand:stars", 1))
+        e.append(.row(PhantomRow.historyTon, PhantomStrings.tonOperations, "", "brand:ton", 2))
+        e.append(.row(PhantomRow.history, PhantomStrings.historyPage, "", "clock.arrow.circlepath", 3))
     case .gifts:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(60, PhantomStrings.giftsPage))
@@ -251,6 +255,7 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.footer(61, "\(owned.count) / \(catalog.count) · \(PhantomStrings.inventory)"))
         e.append(.row(PhantomRow.addNFT, PhantomStrings.addNFT, "", "link.badge.plus", 1))
         e.append(.row(PhantomRow.myGifts, PhantomStrings.myGiftsTitle, "\(owned.count)", "shippingbox.fill", 4))
+        e.append(.row(PhantomRow.sendNFT, "Отправить NFT", "", "paperplane.fill", 2))
         for (index, gift) in catalog.enumerated() {
             let have = owned.contains(where: { $0.id == gift.id })
             e.append(.row(PhantomRow.buyGiftBase + Int32(index), have ? gift.title : "\(PhantomStrings.buy) · \(gift.title)", have ? PhantomStrings.owned : "\(gift.price) ⭐ · \(gift.rarity)", "brand:gift:\(gift.rarity):\(gift.symbol)", index))
@@ -275,10 +280,10 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
                 e.append(.row(PhantomRow.myGiftBase + Int32(index), gift.title, label, "art:" + gift.id, index))
             }
         }
-    case .history:
+    case .history, .historyStars, .historyTon:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
-        e.append(.header(80, PhantomStrings.historyPage))
-        let history = s.visualTransactions
+        e.append(.header(80, page == .historyStars ? PhantomStrings.starsOperations : (page == .historyTon ? PhantomStrings.tonOperations : PhantomStrings.historyPage)))
+        let history = s.visualTransactions.filter { page == .historyStars ? $0.tonDelta == nil : (page == .historyTon ? $0.tonDelta != nil : true) }
         if history.isEmpty {
             e.append(.footer(81, PhantomStrings.historyEmpty))
         } else {
@@ -375,6 +380,21 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
             case PhantomRow.openTrack:
                 let player = PhantomPlayerController(trackURL: s.string(.soundCloudURL), spinEnabled: s.bool(.vinylSpin, default: true))
                 context.sharedContext.applicationBindings.presentNativeController(player)
+            case PhantomRow.sendNFT:
+                let owned = PhantomStore.shared.visualGifts
+                guard !owned.isEmpty else { break }
+                let alert = UIAlertController(title: "Отправить NFT", message: nil, preferredStyle: .alert)
+                for gift in owned.prefix(30) {
+                    alert.addAction(UIAlertAction(title: gift.title, style: .default, handler: { _ in
+                        presentImpl?(promptController(context: context, text: "Кому (@username)", value: nil, placeholder: "@username", characterLimit: 64, apply: { value in
+                            guard let value = value else { return }
+                            PhantomStore.shared.sendVisualGift(id: gift.id, recipient: value)
+                            reload()
+                        }))
+                    }))
+                }
+                alert.addAction(UIAlertAction(title: PhantomStrings.back, style: .cancel))
+                context.sharedContext.applicationBindings.presentNativeController(alert)
             case PhantomRow.localPremium:
                 PhantomLocalPremium.isOn = !PhantomLocalPremium.isOn
                 reload()
@@ -391,6 +411,8 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
             case PhantomRow.economy: pushImpl?(phantomPageController(context: context, page: .economy))
             case PhantomRow.gifts: pushImpl?(phantomPageController(context: context, page: .gifts))
             case PhantomRow.history: pushImpl?(phantomPageController(context: context, page: .history))
+            case PhantomRow.historyStars: pushImpl?(phantomPageController(context: context, page: .historyStars))
+            case PhantomRow.historyTon: pushImpl?(phantomPageController(context: context, page: .historyTon))
             case PhantomRow.openCard:
                 context.sharedContext.applicationBindings.presentNativeController(PhantomCardController())
             case PhantomRow.myGifts: pushImpl?(phantomPageController(context: context, page: .myGifts))
@@ -455,7 +477,7 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
 
     let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, PhantomStore.shared.changes, refresh.get())
     |> map { presentationData, _, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text({ switch page { case .hub: return PhantomStrings.title; case .look: return PhantomStrings.lookPage; case .profile: return PhantomStrings.profilePage; case .music: return PhantomStrings.musicPage; case .economy: return PhantomStrings.economyPage; case .gifts: return PhantomStrings.giftsPage; case .myGifts: return PhantomStrings.myGiftsTitle; case .history: return PhantomStrings.historyPage } }()), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text({ switch page { case .hub: return PhantomStrings.title; case .look: return PhantomStrings.lookPage; case .profile: return PhantomStrings.profilePage; case .music: return PhantomStrings.musicPage; case .economy: return PhantomStrings.economyPage; case .gifts: return PhantomStrings.giftsPage; case .myGifts: return PhantomStrings.myGiftsTitle; case .history: return PhantomStrings.historyPage; case .historyStars: return PhantomStrings.starsOperations; case .historyTon: return PhantomStrings.tonOperations } }()), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: phantomEntries(page: page), style: .blocks, animateChanges: false)
         return (controllerState, (listState, arguments))
     }

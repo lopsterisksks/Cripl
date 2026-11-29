@@ -305,3 +305,37 @@ public final class PhantomCardController: UIViewController, UIGestureRecognizerD
         self.rebuildStickers()
     }
 }
+
+
+/// Static picture of the GRAM card (background, stickers, balance) for the profile block. Local and visual only.
+public func phantomCardPreviewView(width: CGFloat) -> UIView {
+    let state = PhantomStore.shared.visualCard
+    let height = floor(width * 0.62)
+    let card = UIView(frame: CGRect(x: 0.0, y: 0.0, width: width, height: height))
+    card.layer.cornerRadius = 18.0
+    card.clipsToBounds = true
+    let gradient = CAGradientLayer()
+    let index = max(0, min(state.background, phantomCardBackgrounds.count - 1))
+    gradient.colors = [phantomCardBackgrounds[index].top.cgColor, phantomCardBackgrounds[index].bottom.cgColor]
+    gradient.frame = card.bounds
+    card.layer.addSublayer(gradient)
+    let side: CGFloat = 72.0
+    for sticker in state.stickers {
+        guard let gift = PhantomStore.shared.visualGifts.first(where: { $0.id == sticker.gift }) else { continue }
+        let view = UIImageView(image: phantomGiftImage(gift, side: 144.0))
+        view.bounds = CGRect(x: 0.0, y: 0.0, width: side, height: side)
+        view.center = CGPoint(x: CGFloat(sticker.x) * width, y: CGFloat(sticker.y) * height)
+        view.transform = CGAffineTransform(rotationAngle: CGFloat(sticker.rotation)).scaledBy(x: CGFloat(sticker.scale), y: CGFloat(sticker.scale))
+        card.addSubview(view)
+    }
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .decimal
+    formatter.groupingSeparator = " "
+    formatter.maximumFractionDigits = 2
+    let label = UILabel(frame: CGRect(x: 12.0, y: height - 46.0, width: width - 24.0, height: 32.0))
+    label.text = (formatter.string(from: NSNumber(value: PhantomStore.shared.visualTonBalance)) ?? "0") + " GRAM"
+    label.font = UIFont.systemFont(ofSize: 22.0, weight: .bold)
+    label.textColor = .white
+    card.addSubview(label)
+    return card
+}
