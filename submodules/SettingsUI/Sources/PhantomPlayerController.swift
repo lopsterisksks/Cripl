@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import WebKit
+import TelegramCore
 
 /// SoundCloud inside the app: the official SoundCloud widget (w.soundcloud.com) in a web view, plus a vinyl that spins
 /// while the widget reports PLAY. Audio comes from SoundCloud's own player; nothing is downloaded or re-hosted.

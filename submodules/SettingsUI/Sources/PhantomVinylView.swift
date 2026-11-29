@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import TelegramCore
 
 /// SoundCloud "vinyl": a spinning record with your accent colours. It shows the cover look and opens the track link
 /// in SoundCloud; it does not stream audio by itself.

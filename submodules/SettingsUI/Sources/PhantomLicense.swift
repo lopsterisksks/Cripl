@@ -5,6 +5,7 @@
 import Foundation
 import CryptoKit
 import Security
+import TelegramCore
 
 public enum PhantomAccess: Equatable {
     case active(plan: String, expires: Date)
