@@ -217,7 +217,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.frame, PhantomStrings.frame, v(.frame, PhantomStrings.off), "circle.dashed", 5))
         e.append(.row(PhantomRow.badge, PhantomStrings.badge, v(.badge, PhantomStrings.off), "moon.stars.fill", 2))
         e.append(.toggle(24, PhantomStrings.glow, s.bool(.glow, default: true), PhantomStore.Key.glow.rawValue))
-        e.append(.footer(25, PhantomStrings.lookFooter))
     case .profile:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(30, PhantomStrings.profileHeader))
@@ -226,7 +225,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.status, PhantomStrings.status, v(.ownStatus), "bubble.left.fill", 4))
         e.append(.row(PhantomRow.number, PhantomStrings.number, v(.ownNumber), "phone.fill", 4))
         e.append(.row(PhantomRow.username, PhantomStrings.username, v(.ownUsername), "at", 3))
-        e.append(.footer(36, PhantomStrings.profileFooter))
     case .music:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(40, PhantomStrings.musicHeader))
@@ -243,7 +241,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.openCard, PhantomStrings.cardTitle, "", "creditcard.fill", 5))
         e.append(.row(PhantomRow.addOperation, PhantomStrings.addOperation, "", "plus.circle.fill", 4))
         e.append(.row(PhantomRow.history, PhantomStrings.historyPage, "", "clock.arrow.circlepath", 1))
-        e.append(.footer(59, PhantomStrings.visualOnly))
     case .gifts:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(60, PhantomStrings.giftsPage))
@@ -260,7 +257,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
             e.append(.row(PhantomRow.manageGiftBase + Int32(index * 2), "\(PhantomStrings.wear) · \(gift.title)", gift.isWorn ? PhantomStrings.worn : PhantomStrings.notWorn, "brand:gift:\(gift.rarity):\(gift.symbol)", index))
             e.append(.row(PhantomRow.manageGiftBase + Int32(index * 2 + 1), "\(PhantomStrings.pin) · \(gift.title)", gift.isPinned ? PhantomStrings.pinned : PhantomStrings.notPinned, "pin.fill", index))
         }
-        e.append(.footer(999, PhantomStrings.giftFooter))
     case .myGifts:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(90, PhantomStrings.myGiftsTitle))
@@ -277,7 +273,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
                 e.append(.row(PhantomRow.myGiftBase + Int32(index), gift.title, label, "art:" + gift.id, index))
             }
         }
-        e.append(.footer(998, PhantomStrings.giftFooter))
     case .history:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(80, PhantomStrings.historyPage))
@@ -301,7 +296,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
                 e.append(.row(200 + Int32(index), transaction.title, "\(amount) · \(formatter.string(from: transaction.date))", symbol, index))
             }
         }
-        e.append(.footer(400, PhantomStrings.visualOnly))
     }
     return e
 }
