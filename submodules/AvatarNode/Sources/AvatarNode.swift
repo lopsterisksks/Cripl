@@ -1265,6 +1265,12 @@ public final class AvatarNode: ASDisplayNode {
         return self.contentNode.imageNode
     }
     
+    // PHANTOM: local frame + glow on MY avatar only
+    private var phantomIsOwn = false
+    private var phantomRing: CAGradientLayer?
+    private var phantomGlow: CAShapeLayer?
+    private var phantomObserver: NSObjectProtocol?
+    
     public init(font: UIFont) {
         self.contentNode = ContentNode(font: font)
         
@@ -1275,6 +1281,7 @@ public final class AvatarNode: ASDisplayNode {
                 return
             }
             self.updateStoryIndicator(transition: .immediate)
+            self.updatePhantomLook()
         }
         
         self.addSubnode(self.contentNode)
@@ -1282,8 +1289,109 @@ public final class AvatarNode: ASDisplayNode {
     
     deinit {
         self.cancelLoading()
+        if let phantomObserver = self.phantomObserver { NotificationCenter.default.removeObserver(phantomObserver) }
     }
     
+    private func setPhantomOwner(_ own: Bool) {
+        if self.phantomIsOwn != own {
+            self.phantomIsOwn = own
+            // PHANTOM: only the account's own avatar listens for changes (not every avatar in the chat list).
+            if own, self.phantomObserver == nil {
+                self.phantomObserver = NotificationCenter.default.addObserver(forName: PhantomStore.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                    self?.updatePhantomLook()
+                }
+            } else if !own, let observer = self.phantomObserver {
+                NotificationCenter.default.removeObserver(observer)
+                self.phantomObserver = nil
+            }
+            self.updatePhantomLook()
+        }
+    }
+
+    /// PHANTOM frame (ring) and glow for the account's own avatar. Local drawing only; needs an unlocked license.
+    private func updatePhantomLook() {
+        if !Thread.isMainThread {
+            Queue.mainQueue().async { [weak self] in self?.updatePhantomLook() }
+            return
+        }
+        guard self.isNodeLoaded else { return }
+        let store = PhantomStore.shared
+        let active = self.phantomIsOwn && store.isUnlocked && !self.bounds.isEmpty
+        let frameName = store.string(.frame, default: "None")
+        let glowOn = store.bool(.glow, default: true)
+        let palette = PhantomLook.currentPalette
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        if active && frameName != "None" {
+            let ring: CAGradientLayer
+            if let current = self.phantomRing {
+                ring = current
+            } else {
+                ring = CAGradientLayer()
+                self.phantomRing = ring
+                self.layer.addSublayer(ring)
+            }
+            let line = max(1.5, min(4.0, self.bounds.width * 0.045))
+            let outer = self.bounds.insetBy(dx: -(line + 1.0), dy: -(line + 1.0))
+            ring.isHidden = false
+            ring.frame = outer
+            ring.startPoint = CGPoint(x: 0.0, y: 0.0)
+            ring.endPoint = CGPoint(x: 1.0, y: 1.0)
+            ring.colors = frameName == "Ring" ? [palette.accent.cgColor, palette.accent.cgColor] : [palette.accent.cgColor, palette.accent2.cgColor]
+            let mask = CAShapeLayer()
+            let rect = CGRect(origin: .zero, size: outer.size).insetBy(dx: line / 2.0, dy: line / 2.0)
+            mask.path = UIBezierPath(ovalIn: rect).cgPath
+            mask.fillColor = UIColor.clear.cgColor
+            mask.strokeColor = UIColor.black.cgColor
+            mask.lineWidth = line
+            if frameName == "Dashed" {
+                mask.lineDashPattern = [NSNumber(value: Double(line * 2.2)), NSNumber(value: Double(line * 1.4))]
+            }
+            ring.mask = mask
+            ring.removeAnimation(forKey: "phantom.pulse")
+            if frameName == "Pulse" {
+                let a = CABasicAnimation(keyPath: "opacity")
+                a.fromValue = 1.0
+                a.toValue = 0.45
+                a.duration = 1.2
+                a.autoreverses = true
+                a.repeatCount = .infinity
+                ring.add(a, forKey: "phantom.pulse")
+            }
+        } else {
+            self.phantomRing?.removeAnimation(forKey: "phantom.pulse")
+            self.phantomRing?.isHidden = true
+        }
+
+        if active && glowOn {
+            let glow: CAShapeLayer
+            if let current = self.phantomGlow {
+                glow = current
+            } else {
+                glow = CAShapeLayer()
+                self.phantomGlow = glow
+                self.layer.insertSublayer(glow, at: 0)
+            }
+            let radius = min(14.0, self.bounds.width * 0.2)
+            let spread = radius * 3.0
+            glow.isHidden = false
+            glow.frame = self.bounds.insetBy(dx: -spread, dy: -spread)
+            let path = UIBezierPath(ovalIn: CGRect(origin: CGPoint(x: spread, y: spread), size: self.bounds.size)).cgPath
+            glow.path = path
+            glow.fillColor = UIColor.clear.cgColor
+            glow.shadowColor = palette.accent.cgColor
+            glow.shadowOffset = .zero
+            glow.shadowRadius = radius
+            glow.shadowOpacity = 0.85
+            glow.shadowPath = path
+        } else {
+            self.phantomGlow?.isHidden = true
+        }
+    }
+
     override public var frame: CGRect {
         get {
             return super.frame
@@ -1293,6 +1401,7 @@ public final class AvatarNode: ASDisplayNode {
             
             if updateImage {
                 self.updateSize(size: value.size)
+                self.updatePhantomLook()
             }
         }
     }
@@ -1337,6 +1446,7 @@ public final class AvatarNode: ASDisplayNode {
         displayDimensions: CGSize = CGSize(width: 60.0, height: 60.0),
         storeUnrounded: Bool = false
     ) {
+        self.setPhantomOwner(peer?.id == accountPeerId)
         self.contentNode.setPeer(
             accountPeerId: accountPeerId,
             postbox: postbox,
@@ -1366,6 +1476,7 @@ public final class AvatarNode: ASDisplayNode {
         displayDimensions: CGSize = CGSize(width: 60.0, height: 60.0),
         storeUnrounded: Bool = false
     ) {
+        self.setPhantomOwner(peer?.id == genericContext.account.peerId)
         self.contentNode.setPeerV2(
             context: genericContext,
             theme: theme,
@@ -1394,6 +1505,7 @@ public final class AvatarNode: ASDisplayNode {
         storeUnrounded: Bool = false,
         cutoutRect: CGRect? = nil
     ) {
+        self.setPhantomOwner(peer?.id == context.account.peerId)
         self.contentNode.setPeer(
             context: context,
             account: account,
