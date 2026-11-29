@@ -90,18 +90,23 @@ jobs:
             --codesigningInformationPath=build-system/fake-codesigning \
             --configuration=release_arm64 \
             --buildNumber="$STABLE_BUILD_NUMBER"
-          # collect ipa
+          # collect ipa (bazel-bin is the convenience symlink to the current output dir)
           OUTPUT_PATH="build/artifacts"
           rm -rf "$OUTPUT_PATH"
           mkdir -p "$OUTPUT_PATH"
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa; do
-            cp "$f" $OUTPUT_PATH/
-          done
+          IPA="bazel-bin/Telegram/Telegram.ipa"
+          if [ ! -f "$IPA" ]; then
+            IPA="$(find -L bazel-out -maxdepth 6 -path '*/bin/Telegram/Telegram.ipa' 2>/dev/null | head -1)"
+          fi
+          if [ -z "$IPA" ] || [ ! -f "$IPA" ]; then
+            echo "Telegram.ipa not found"; ls -la bazel-bin/Telegram | head -50; exit 1
+          fi
+          cp "$IPA" "$OUTPUT_PATH/"
 
           # collect dsym
           mkdir -p build/DSYMs
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/*.dSYM; do
-            cp -R "$f" build/DSYMs/
+          for f in bazel-bin/Telegram/*.dSYM; do
+            [ -e "$f" ] && cp -R "$f" build/DSYMs/
           done
           zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
 
