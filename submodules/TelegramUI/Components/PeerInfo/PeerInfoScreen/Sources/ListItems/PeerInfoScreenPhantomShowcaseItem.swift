@@ -14,14 +14,20 @@ final class PeerInfoScreenPhantomShowcaseItem: PeerInfoScreenItem {
     let gifts: [PhantomGift]
     let trackURL: String
     let spin: Bool
+    let starsText: String
+    let tonText: String
+    let openCard: () -> Void
     let openGifts: () -> Void
     let openPlayer: () -> Void
 
-    init(id: AnyHashable, gifts: [PhantomGift], trackURL: String, spin: Bool, openGifts: @escaping () -> Void, openPlayer: @escaping () -> Void) {
+    init(id: AnyHashable, gifts: [PhantomGift], trackURL: String, spin: Bool, starsText: String, tonText: String, openCard: @escaping () -> Void, openGifts: @escaping () -> Void, openPlayer: @escaping () -> Void) {
         self.id = id
         self.gifts = gifts
         self.trackURL = trackURL
         self.spin = spin
+        self.starsText = starsText
+        self.tonText = tonText
+        self.openCard = openCard
         self.openGifts = openGifts
         self.openPlayer = openPlayer
     }
@@ -38,6 +44,10 @@ private final class PhantomShowcaseView: UIView {
     private let trackTitle = UILabel()
     private let trackSubtitle = UILabel()
 
+    private var pillViews: [UIView] = []
+    private var cardPreview: UIView?
+    private var onCard: (() -> Void)?
+    private var pillsBottom: CGFloat = 0.0
     private var onGifts: (() -> Void)?
     private var onPlayer: (() -> Void)?
     private var giftsBottom: CGFloat = 0.0
@@ -59,7 +69,9 @@ private final class PhantomShowcaseView: UIView {
 
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
         let y = recognizer.location(in: self).y
-        if self.hasVinyl && y >= self.vinylTop {
+        if y < self.pillsBottom {
+            self.onCard?()
+        } else if self.hasVinyl && y >= self.vinylTop {
             self.onPlayer?()
         } else if y < self.giftsBottom {
             self.onGifts?()
@@ -68,12 +80,47 @@ private final class PhantomShowcaseView: UIView {
 
     func update(item: PeerInfoScreenPhantomShowcaseItem, width: CGFloat, sideInset: CGFloat, theme: PresentationTheme) -> CGFloat {
         self.onGifts = item.openGifts
+        self.onCard = item.openCard
         self.onPlayer = item.openPlayer
 
         let primary = theme.list.itemPrimaryTextColor
         let secondary = theme.list.itemSecondaryTextColor
         let accent = theme.list.itemAccentColor
         var y: CGFloat = 0.0
+
+        for view in self.pillViews {
+            view.removeFromSuperview()
+        }
+        self.pillViews.removeAll()
+        // Balance plaques (Stars, TON) and the card plaque. Local and visual only; tapping opens the GRAM card.
+        y += 12.0
+        var px = sideInset
+        for (text, color) in [("⭐ " + item.starsText, UIColor(red: 1.0, green: 0.72, blue: 0.1, alpha: 1.0)), ("💎 " + item.tonText, UIColor(red: 0.0, green: 0.6, blue: 0.95, alpha: 1.0)), ("💳 " + (Locale.preferredLanguages.first?.hasPrefix("ru") ?? false ? "Карточка" : "Card"), accent)] {
+            let label = UILabel()
+            label.text = text
+            label.font = UIFont.systemFont(ofSize: 14.0, weight: .semibold)
+            label.textColor = color
+            label.textAlignment = .center
+            label.sizeToFit()
+            let w = min(label.bounds.width + 20.0, max(60.0, width - sideInset - px))
+            let pill = UIView(frame: CGRect(x: px, y: y, width: w, height: 30.0))
+            pill.backgroundColor = color.withAlphaComponent(0.15)
+            pill.layer.cornerRadius = 15.0
+            label.frame = CGRect(x: 0.0, y: 0.0, width: w, height: 30.0)
+            label.lineBreakMode = .byTruncatingTail
+            pill.addSubview(label)
+            self.addSubview(pill)
+            self.pillViews.append(pill)
+            px += w + 8.0
+        }
+        y += 30.0 + 10.0
+        self.cardPreview?.removeFromSuperview()
+        let preview = phantomCardPreviewView(width: max(0.0, width - sideInset * 2.0))
+        preview.frame.origin = CGPoint(x: sideInset, y: y)
+        self.addSubview(preview)
+        self.cardPreview = preview
+        y += preview.frame.height + 6.0
+        self.pillsBottom = y
 
         for view in self.tileViews {
             view.removeFromSuperview()
@@ -84,16 +131,18 @@ private final class PhantomShowcaseView: UIView {
             y += 12.0
             self.giftsHeader.isHidden = true
 
-            let tile: CGFloat = 60.0
-            let gap: CGFloat = 12.0
-            let maxCount = max(1, Int((width - sideInset * 2.0 + gap) / (tile + gap)))
+            let gap: CGFloat = 10.0
+            let columns = max(2, Int((width - sideInset * 2.0 + gap) / (80.0 + gap)))
+            let tile: CGFloat = floor((width - sideInset * 2.0 - gap * CGFloat(columns - 1)) / CGFloat(columns))
+            var column = 0
             var x = sideInset
-            for gift in item.gifts.prefix(maxCount) {
+            for gift in item.gifts.prefix(24) {
                 let holder = UIView(frame: CGRect(x: x, y: y, width: tile, height: tile + 20.0))
                 let image = UIImageView(image: phantomGiftImage(gift, side: tile))
                 image.frame = CGRect(x: 0.0, y: 0.0, width: tile, height: tile)
+                image.layer.cornerRadius = tile * 0.16
+                image.clipsToBounds = true
                 if gift.isWorn {
-                    image.layer.cornerRadius = tile * 0.24
                     image.layer.borderWidth = 2.0
                     image.layer.borderColor = accent.cgColor
                 }
@@ -103,7 +152,7 @@ private final class PhantomShowcaseView: UIView {
                     pin.frame = CGRect(x: tile - 18.0, y: 4.0, width: 14.0, height: 14.0)
                     holder.addSubview(pin)
                 }
-                let name = UILabel(frame: CGRect(x: -4.0, y: tile + 3.0, width: tile + 8.0, height: 14.0))
+                let name = UILabel(frame: CGRect(x: 0.0, y: tile + 3.0, width: tile, height: 14.0))
                 name.text = gift.title
                 name.font = UIFont.systemFont(ofSize: 10.0)
                 name.textColor = secondary
@@ -112,9 +161,19 @@ private final class PhantomShowcaseView: UIView {
                 holder.addSubview(name)
                 self.addSubview(holder)
                 self.tileViews.append(holder)
-                x += tile + gap
+                column += 1
+                if column == columns {
+                    column = 0
+                    x = sideInset
+                    y += tile + 20.0 + 8.0
+                } else {
+                    x += tile + gap
+                }
             }
-            y += tile + 20.0 + 6.0
+            if column != 0 {
+                y += tile + 20.0 + 8.0
+            }
+            y += 6.0
         } else {
             self.giftsHeader.isHidden = true
         }
