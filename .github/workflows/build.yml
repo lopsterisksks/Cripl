@@ -15,6 +15,16 @@ jobs:
         with:
           submodules: 'recursive'
           fetch-depth: '0'
+     
+      - name: Ignore expired fake provisioning profiles
+        run: |
+          python3 - <<'EOF'
+          p = "build-system/bazel-rules/rules_apple/tools/plisttool/plisttool.py"
+          s = open(p).read()
+          old = "if expire and expire < datetime.datetime.now():"
+          assert old in s, "line not found"
+          open(p, "w").write(s.replace(old, "if False:"))
+          EOF
 
       - name: Set active Xcode path
         run: |
