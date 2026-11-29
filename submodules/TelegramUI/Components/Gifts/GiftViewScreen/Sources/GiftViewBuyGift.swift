@@ -51,6 +51,17 @@ public func buyStarGiftImpl(
             finalPrice = resellAmount
         }
         
+        if PhantomStore.shared.isUnlocked {
+            let bought = PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: finalPrice.amount.value, isTon: finalPrice.currency == .ton)
+            beforeCompletion()
+            if bought {
+                completion()
+            } else if let controller = getController() {
+                controller.present(textAlertController(context: context, title: nil, text: "Недостаточно средств", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})], parseMarkdown: true), in: .window(.root))
+            }
+            return
+        }
+        
         let proceed: () -> Void = {
             updateProgress(true)
             
