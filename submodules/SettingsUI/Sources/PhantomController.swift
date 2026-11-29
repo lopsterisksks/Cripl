@@ -151,6 +151,7 @@ private enum PhantomRow {
     static let myGiftBase: Int32 = 500           // 500 ..< 700: one row per owned gift on the "My gifts" page
     static let manageGiftBase: Int32 = 300     // 300 ..< 500: wear (even) and pin (odd) rows, two per owned gift
     static let reset: Int32 = 71
+    static let localPremium: Int32 = 26
     static let back: Int32 = 1
     static let pageProfile: Int32 = 61, pageLook: Int32 = 62, pageMusic: Int32 = 63
 }
@@ -217,6 +218,7 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.frame, PhantomStrings.frame, v(.frame, PhantomStrings.off), "circle.dashed", 5))
         e.append(.row(PhantomRow.badge, PhantomStrings.badge, v(.badge, PhantomStrings.off), "moon.stars.fill", 2))
         e.append(.toggle(24, PhantomStrings.glow, s.bool(.glow, default: true), PhantomStore.Key.glow.rawValue))
+        e.append(.row(PhantomRow.localPremium, "Локальный Premium", PhantomLocalPremium.isOn ? "Вкл." : "Выкл.", "star.circle.fill", 4))
     case .profile:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(30, PhantomStrings.profileHeader))
@@ -344,7 +346,14 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
             case PhantomRow.trial: PhantomLicense.shared.perform(.trial, completion: showAccess)
             case PhantomRow.enterKey:
                 presentImpl?(promptController(context: context, text: PhantomStrings.keyPrompt, value: nil, characterLimit: 600, apply: { value in
-                    if let key = value, !key.isEmpty { PhantomLicense.shared.perform(.activate(key: key), completion: showAccess) }
+                    if let key = value, !key.isEmpty {
+                        PhantomLicense.shared.perform(.activate(key: key), completion: { access in
+                            showAccess(access)
+                            if case .active = access {
+                                presentImpl?(textAlertController(context: context, title: "Спасибо!", text: "Доступ активирован. Спасибо, что выбрали PHANTOM.", actions: [TextAlertAction(type: .defaultAction, title: "OK", action: {})]))
+                            }
+                        })
+                    }
                 }))
             case PhantomRow.theme: pick(PhantomStrings.theme, PhantomLook.themes.map { $0.name }, .theme, s.string(.theme, default: "Phantom"))
             case PhantomRow.frame: pick(PhantomStrings.frame, PhantomLook.frames, .frame, s.string(.frame, default: "None"))
@@ -366,6 +375,9 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
             case PhantomRow.openTrack:
                 let player = PhantomPlayerController(trackURL: s.string(.soundCloudURL), spinEnabled: s.bool(.vinylSpin, default: true))
                 context.sharedContext.applicationBindings.presentNativeController(player)
+            case PhantomRow.localPremium:
+                PhantomLocalPremium.isOn = !PhantomLocalPremium.isOn
+                reload()
             case PhantomRow.reset:
                 presentImpl?(textAlertController(context: context, title: nil, text: PhantomStrings.reset + "?", actions: [
                     TextAlertAction(type: .destructiveAction, title: PhantomStrings.reset, action: { s.resetAll(); reload() }),
