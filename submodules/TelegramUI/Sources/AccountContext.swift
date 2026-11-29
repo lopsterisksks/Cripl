@@ -5,6 +5,7 @@ import Foundation
 import SwiftSignalKit
 import UIKit
 import TelegramCore
+import SettingsUI
 import Display
 import DeviceAccess
 import TelegramPresentationData
@@ -562,7 +563,7 @@ public final class AccountContextImpl: AccountContext {
         
         self.userLimitsConfigurationDisposable = (self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId))
         |> mapToSignal { peer -> Signal<(Bool, EngineConfiguration.UserLimits), NoError> in
-            let isPremium = peer?.isPremium ?? false
+            let isPremium = (peer?.isPremium ?? false) || (PhantomStore.shared.isUnlocked && PhantomLocalPremium.isOn)
             return self.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: isPremium))
             |> map { userLimits in
                 return (isPremium, userLimits)
@@ -574,6 +575,12 @@ public final class AccountContextImpl: AccountContext {
             }
             self.isPremium = isPremium
             self.userLimits = userLimits
+        })
+        
+        Queue.mainQueue().after(3.0, { [weak self] in
+            if let self = self {
+                phantomShowWelcomeIfNeeded(context: self)
+            }
         })
         
         self.peerNameColorsConfigurationDisposable = (combineLatest(
