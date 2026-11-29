@@ -3,6 +3,7 @@ import UIKit
 import AsyncDisplayKit
 import Display
 import TelegramCore
+import SettingsUI
 import AvatarNode
 import AccountContext
 import SwiftSignalKit
@@ -398,6 +399,17 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         
         self.regularContentNode.addSubnode(self.avatarListNode.listContainerNode.controlsClippingOffsetNode)
         self.regularContentNode.addSubnode(self.titleNodeContainer)
+        if isSettings {
+            // PHANTOM: three taps on the name in Settings open the PHANTOM screen.
+            self.titleNodeContainer.onDidLoad { [weak self] node in
+                guard let self else { return }
+                node.view.isUserInteractionEnabled = true
+                let tap = UITapGestureRecognizer(target: self, action: #selector(self.phantomTripleTapped))
+                tap.numberOfTapsRequired = 3
+                tap.cancelsTouchesInView = false
+                node.view.addGestureRecognizer(tap)
+            }
+        }
         self.regularContentNode.addSubnode(self.subtitleNodeContainer)
         self.regularContentNode.addSubnode(self.subtitleNodeRawContainer)
         self.regularContentNode.addSubnode(self.usernameNodeContainer)
@@ -586,6 +598,10 @@ final class PeerInfoHeaderNode: ASDisplayNode {
     private var currentStatusIcon: CredibilityIcon?
     
     private var currentPanelStatusData: PeerInfoStatusData?
+    @objc private func phantomTripleTapped() {
+        self.controller?.push(phantomController(context: self.context))
+    }
+    
     func update(width: CGFloat, containerHeight: CGFloat, containerInset: CGFloat, sideInsets: PeerInfoSideInsets, statusBarHeight: CGFloat, navigationHeight: CGFloat, presentedInFormSheet: Bool, isMediaOnly: Bool, contentOffset: CGFloat, paneContainerY: CGFloat, presentationData: PresentationData, peer: EnginePeer?, cachedData: EngineCachedPeerData?, threadData: MessageHistoryThreadData?, peerNotificationSettings: TelegramPeerNotificationSettings?, threadNotificationSettings: TelegramPeerNotificationSettings?, globalNotificationSettings: EngineGlobalNotificationSettings?, statusData: PeerInfoStatusData?, panelStatusData: (PeerInfoStatusData?, PeerInfoStatusData?, CGFloat?), isSecretChat: Bool, isContact: Bool, isSettings: Bool, state: PeerInfoState, profileGiftsContext: ProfileGiftsContext?, screenData: PeerInfoScreenData?, isSearching: Bool, metrics: LayoutMetrics, deviceMetrics: DeviceMetrics, transition: ContainedViewLayoutTransition, additive: Bool, animateHeader: Bool) -> CGFloat {
         // iPhone Duo: keep the header out of the side strip; without one every expression below is today's.
         let stripLeft = sideInsets.stripLeft
@@ -1292,6 +1308,25 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             } else {
                 title = peer.displayTitle(strings: presentationData.strings, displayOrder: presentationData.nameDisplayOrder)
             }
+            if peer.id == self.context.account.peerId, self.isSettings || self.isMyProfile {
+                if let local = PhantomStore.shared.ownText(.ownName, accountPeerId: self.context.account.peerId.toInt64(), peerId: peer.id.toInt64()) {
+                    title = local
+                }
+                if PhantomStore.shared.isUnlocked, let badge = PhantomLook.badgeEmoji(named: PhantomStore.shared.string(.badge)) {
+                    title += " " + badge
+                }
+            } else if PhantomStore.shared.isUnlocked {
+                if let nickname = PhantomStore.shared.nickname(peerId: peer.id.toInt64()) {
+                    title = nickname
+                }
+                if let localBadge = PhantomStore.shared.peerCosmetic(peerId: peer.id.toInt64(), key: "badge") {
+                    if let emoji = PhantomLook.badgeEmoji(named: localBadge) {
+                        title += " " + emoji
+                    } else {
+                        title += " ◇ " + localBadge
+                    }
+                }
+            }
             title = title.replacingOccurrences(of: "\u{1160}", with: "").replacingOccurrences(of: "\u{3164}", with: "")
             if title.replacingOccurrences(of: "\u{fe0e}", with: "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = "" //"\u{00A0}"
@@ -1376,7 +1411,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                     subtitleColor = UIColor.white
                 }
                 
-                subtitleStringText = statusData.text
+                subtitleStringText = ((peer?.id == self.context.account.peerId && (self.isSettings || self.isMyProfile)) ? PhantomStore.shared.ownText(.ownStatus, accountPeerId: self.context.account.peerId.toInt64(), peerId: self.context.account.peerId.toInt64()) : nil) ?? statusData.text
                 subtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(17.0), color: subtitleColor)
                 smallSubtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(16.0), color: .white, shadowColor: titleShadowColor)
                 if statusData.hasHiddenCommunityPrefix {

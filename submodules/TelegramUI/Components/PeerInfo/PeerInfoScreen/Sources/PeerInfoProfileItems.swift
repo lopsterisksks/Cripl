@@ -4,6 +4,7 @@ import Display
 import AccountContext
 import TelegramPresentationData
 import TelegramCore
+import SettingsUI
 import PeerInfoUI
 import TextFormat
 import PhoneNumberFormat
@@ -97,7 +98,47 @@ func infoItems(
         interaction.openBirthdayContextMenu(node, gesture)
     }
     
+    // PHANTOM: local name and note for another person (only on this device, like renaming a contact).
+    if PhantomStore.shared.isUnlocked, case let .user(phantomUser)? = data.peer, phantomUser.id != context.account.peerId, phantomUser.botInfo == nil {
+        let peerKey = phantomUser.id.toInt64()
+        let nick = PhantomStore.shared.nickname(peerId: peerKey)
+        let note = PhantomStore.shared.note(peerId: peerKey)
+        let localUsername = PhantomStore.shared.peerCosmetic(peerId: peerKey, key: "username")
+        let localNumber = PhantomStore.shared.peerCosmetic(peerId: peerKey, key: "number")
+        let localBadge = PhantomStore.shared.peerCosmetic(peerId: peerKey, key: "badge")
+        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_nick"), label: "PHANTOM · имя", text: nick ?? "—", textColor: .accent, action: { _, _ in
+            phantomPresentTextEditor(context: context, title: "PHANTOM · имя", value: nick ?? "", limit: 64, apply: { PhantomStore.shared.setNickname(peerId: peerKey, $0) })
+        }, longTapAction: nil, contextAction: nil, requestLayout: { animated in
+            interaction.requestLayout(animated)
+        }))
+        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_note"), label: "PHANTOM · заметка", text: note ?? "—", textColor: .accent, textBehavior: .multiLine(maxLines: 10, enabledEntities: []), action: { _, _ in
+            phantomPresentTextEditor(context: context, title: "PHANTOM · заметка", value: note ?? "", limit: 300, apply: { PhantomStore.shared.setNote(peerId: peerKey, $0) })
+        }, longTapAction: nil, contextAction: nil, requestLayout: { animated in
+            interaction.requestLayout(animated)
+        }))
+        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_username"), label: "PHANTOM · визуальный username", text: localUsername ?? "—", textColor: .accent, action: { _, _ in
+            phantomPresentTextEditor(context: context, title: "PHANTOM · визуальный username", value: localUsername ?? "", limit: 64, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "username", value: $0) })
+        }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_number"), label: "PHANTOM · визуальный номер", text: localNumber ?? "—", textColor: .accent, action: { _, _ in
+            phantomPresentTextEditor(context: context, title: "PHANTOM · визуальный номер", value: localNumber ?? "", limit: 32, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "number", value: $0) })
+        }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_badge"), label: "PHANTOM · значок профиля", text: localBadge ?? "—", textColor: .accent, action: { _, _ in
+            phantomPresentTextEditor(context: context, title: "PHANTOM · значок профиля (не Telegram Verified)", value: localBadge ?? "", limit: 32, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "badge", value: $0) })
+        }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+    }
+    
     if case let .user(user) = data.peer {
+        // PHANTOM inventory is a local profile decoration; no Telegram gift/NFT ownership is modified.
+        if user.id == context.account.peerId, PhantomStore.shared.isUnlocked {
+            let profileGifts = PhantomStore.shared.visualGifts
+            let displayedGifts = profileGifts.filter { $0.isWorn || $0.isPinned }
+            if !displayedGifts.isEmpty {
+                let giftNames = displayedGifts.map { "\($0.isWorn ? "◈" : "📌") \($0.title)" }.joined(separator: "  ·  ")
+                items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_profile_gifts"), label: "PHANTOM · подарки", text: giftNames, textColor: .accent, textBehavior: .multiLine(maxLines: 4, enabledEntities: []), action: { _, _ in
+                    interaction.getController()?.push(phantomController(context: context))
+                }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+            }
+        }
         let ItemCallList = 1000
         let ItemPersonalChannelHeader = 2000
         let ItemPersonalChannel = 2001
@@ -177,23 +218,28 @@ func infoItems(
             ))
         }
         
-        if let phone = user.phone {
-            let formattedPhone = formatPhoneNumber(context: context, number: phone)
-            let label: String
-            if formattedPhone.hasPrefix("+888 ") {
-                label = presentationData.strings.UserInfo_AnonymousNumberLabel
-            } else {
-                label = presentationData.strings.ContactInfo_PhoneLabelMobile
-            }
+        let localOwnNumber = PhantomStore.shared.ownText(.ownNumber, accountPeerId: context.account.peerId.toInt64(), peerId: user.id.toInt64())
+        let localPeerNumber = user.id == context.account.peerId || !PhantomStore.shared.isUnlocked ? nil : PhantomStore.shared.peerCosmetic(peerId: user.id.toInt64(), key: "number")
+        if let phone = user.phone ?? ((localOwnNumber != nil || localPeerNumber != nil) ? "" : nil) {
+            let realFormattedPhone = phone.isEmpty ? "" : formatPhoneNumber(context: context, number: phone)
+            // PHANTOM: local display override only; tapping never calls a fake number.
+            let formattedPhone = localOwnNumber ?? localPeerNumber ?? realFormattedPhone
+            let label: String = realFormattedPhone.hasPrefix("+888 ") ? presentationData.strings.UserInfo_AnonymousNumberLabel : presentationData.strings.ContactInfo_PhoneLabelMobile
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: label, text: formattedPhone, textColor: .accent, action: { node, progress in
-                interaction.openPhone(phone, node, nil, progress)
+                if !phone.isEmpty { interaction.openPhone(phone, node, nil, progress) }
             }, longTapAction: nil, contextAction: { node, gesture, _ in
-                interaction.openPhone(phone, node, gesture, nil)
+                if !phone.isEmpty { interaction.openPhone(phone, node, gesture, nil) }
             }, requestLayout: { animated in
                 interaction.requestLayout(animated)
             }))
         }
-        if let mainUsername = user.addressName {
+        let localOwnUsername = PhantomStore.shared.ownText(.ownUsername, accountPeerId: context.account.peerId.toInt64(), peerId: user.id.toInt64())
+        let localPeerUsername = user.id == context.account.peerId || !PhantomStore.shared.isUnlocked ? nil : PhantomStore.shared.peerCosmetic(peerId: user.id.toInt64(), key: "username")
+        let phantomLocalUsername: String? = {
+            let value = (localOwnUsername ?? localPeerUsername)?.trimmingCharacters(in: CharacterSet(charactersIn: "@ ")) ?? ""
+            return value.isEmpty ? nil : value
+        }()
+        if let mainUsername = user.addressName ?? phantomLocalUsername {
             var additionalUsernames: String?
             let usernames = user.usernames.filter { $0.isActive && $0.username != mainUsername }
             if !usernames.isEmpty {
@@ -204,22 +250,22 @@ func infoItems(
                 PeerInfoScreenLabeledValueItem(
                     id: ItemUsername,
                     label: presentationData.strings.Profile_Username,
-                    text: "@\(mainUsername)",
+                    text: "@\(phantomLocalUsername ?? mainUsername)",
                     additionalText: additionalUsernames,
                     textColor: .accent,
                     icon: .qrCode,
                     action: { _, progress in
-                        interaction.openUsername(mainUsername, true, progress)
+                        if user.addressName != nil { interaction.openUsername(mainUsername, true, progress) }
                     }, linkItemAction: { type, item, _, _, progress in
                         if case .tap = type {
-                            if case let .mention(username) = item {
+                            if user.addressName != nil, case let .mention(username) = item {
                                 interaction.openUsername(String(username[username.index(username.startIndex, offsetBy: 1)...]), false, progress)
                             }
                         }
                     }, iconAction: {
                         interaction.openQrCode()
                     }, contextAction: { node, gesture, _ in
-                        interaction.openUsernameContextMenu(node, gesture)
+                        if user.addressName != nil { interaction.openUsernameContextMenu(node, gesture) }
                     }, requestLayout: { animated in
                         interaction.requestLayout(animated)
                     }
@@ -321,7 +367,7 @@ func infoItems(
                     if let about = cachedData.about, !about.isEmpty {
                         label = user.botInfo == nil ? presentationData.strings.Profile_About : presentationData.strings.Profile_BotInfo
                     }
-                    items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemAbout, label: label, text: cachedData.about ?? "", textColor: .primary, textBehavior: .multiLine(maxLines: 100, enabledEntities: user.isPremium ? enabledPublicBioEntities : enabledPrivateBioEntities), action: isMyProfile ? { node, _ in
+                    items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemAbout, label: label, text: PhantomStore.shared.ownText(.ownBio, accountPeerId: context.account.peerId.toInt64(), peerId: user.id.toInt64()) ?? cachedData.about ?? "", textColor: .primary, textBehavior: .multiLine(maxLines: 100, enabledEntities: user.isPremium ? enabledPublicBioEntities : enabledPrivateBioEntities), action: isMyProfile ? { node, _ in
                         bioContextAction(node, nil, nil)
                     } : nil, linkItemAction: bioLinkAction, button: actionButton, contextAction: bioContextAction, requestLayout: { animated in
                         interaction.requestLayout(animated)

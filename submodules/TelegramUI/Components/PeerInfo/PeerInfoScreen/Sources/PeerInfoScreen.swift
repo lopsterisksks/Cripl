@@ -299,6 +299,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
     let enqueueMediaMessageDisposable = MetaDisposable()
     private let openSavedMusicDisposable = MetaDisposable()
     
+    private var phantomObserver: NSObjectProtocol?
     private(set) var validLayout: (ContainerViewLayout, CGFloat)?
     /// While an expansion has the profile's views they are held still: layouts wait, and the last one is applied when
     /// the views come back (`applyLayoutHeldDuringExpansion`).
@@ -527,6 +528,13 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         self.paneContainerNode = PeerInfoPaneContainerNode(context: context, updatedPresentationData: controller.updatedPresentationData, peerId: peerId, chatLocation: chatLocation, sharedMediaFromForumTopic: sharedMediaFromForumTopic, chatLocationContextHolder: chatLocationContextHolder, isMediaOnly: self.isMediaOnly, initialPaneKey: initialPaneKey, initialStoryFolderId: switchToStoryFolder, initialGiftCollectionId: switchToGiftCollection, switchToMediaTarget: switchToMediaTarget)
         
         super.init()
+        
+        PhantomLicense.shared.refreshIfNeeded(); let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)) |> take(1)).start(next: { peer in PhantomLicense.shared.setProfile(tgId: context.account.peerId.id._internalGetInt64Value(), username: peer?.addressName, name: peer?.compactDisplayTitle) })
+        // PHANTOM: rebuild the profile as soon as a local name, note, badge or license state changes.
+        self.phantomObserver = NotificationCenter.default.addObserver(forName: PhantomStore.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let (layout, navigationHeight) = self.validLayout else { return }
+            self.containerLayoutUpdated(layout: layout, navigationHeight: navigationHeight, transition: .immediate, additive: false)
+        }
         
         self.paneContainerNode.parentController = controller
         
@@ -2746,6 +2754,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
     }
     
     deinit {
+        if let phantomObserver = self.phantomObserver { NotificationCenter.default.removeObserver(phantomObserver) }
         self.dataDisposable?.dispose()
         self.walletStickersPreloadDisposable.dispose()
         self.hiddenMediaDisposable?.dispose()

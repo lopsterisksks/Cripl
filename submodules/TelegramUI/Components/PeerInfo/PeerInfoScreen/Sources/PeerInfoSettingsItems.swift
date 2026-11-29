@@ -4,6 +4,7 @@ import Display
 import AccountContext
 import TelegramPresentationData
 import TelegramCore
+import SettingsUI
 import PhoneNumberFormat
 import ItemListUI
 import SwiftSignalKit
@@ -347,6 +348,9 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         }
     }
     
+    items[.support]!.append(PeerInfoScreenDisclosureItem(id: 3, text: "PHANTOM", icon: phantomSymbolIcon(systemName: "sparkles", color: .systemPurple), action: {
+        interaction.getController()?.push(phantomController(context: context))
+    }))
     items[.support]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.Settings_Support, icon: PresentationResourcesSettings.support, action: {
         interaction.openSettings(.support)
     }))
