@@ -1411,7 +1411,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                     subtitleColor = UIColor.white
                 }
                 
-                subtitleStringText = ((peer?.id == self.context.account.peerId && (self.isSettings || self.isMyProfile)) ? PhantomStore.shared.ownText(.ownStatus, accountPeerId: self.context.account.peerId.toInt64(), peerId: self.context.account.peerId.toInt64()) : nil) ?? statusData.text
+                subtitleStringText = ((peer.id == self.context.account.peerId && (self.isSettings || self.isMyProfile)) ? PhantomStore.shared.ownText(.ownStatus, accountPeerId: self.context.account.peerId.toInt64(), peerId: self.context.account.peerId.toInt64()) : nil) ?? statusData.text
                 subtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(17.0), color: subtitleColor)
                 smallSubtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(16.0), color: .white, shadowColor: titleShadowColor)
                 if statusData.hasHiddenCommunityPrefix {
