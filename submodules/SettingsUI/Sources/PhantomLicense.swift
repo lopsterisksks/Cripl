@@ -16,13 +16,13 @@ public final class PhantomLicense {
     public static let shared = PhantomLicense()
 
     // 1) your server (HTTPS only; leave the placeholder host to use the no-server mode)   2) PUBLIC_KEY_B64 printed by gen_keys.py
-    private let baseURL = URL(string: "https://license.example.com")!
+    private let baseURL = URL(string: "https://visuals.alwaysdata.net")!
     /// Remote revoke / ban list, hosted for free in a public GitHub repo (see ИНСТРУКЦИЯ.md). Replace YOUR_GITHUB_NAME.
     private let revocationURL = URL(string: "https://raw.githubusercontent.com/YOUR_GITHUB_NAME/phantom-rev/main/revoked.json")!
     private var revocationConfigured: Bool { return !revocationURL.absoluteString.contains("YOUR_GITHUB_NAME") }
     /// If the list could not be refreshed for this long, access pauses until the device goes online again.
     private let maxStaleSeconds = 14 * 24 * 3600
-    private let publicKeyB64 = "bhaU20MpeYhm2X/juEaCD0HtGrblTYwX1D2XufhUnL8="
+    private let publicKeyB64 = "gEsRNiHjcHFdGAzHdFmwPcIZMZpEvdMKVcBAFjsKWDo="
 
     private let service = "app.phantom.license"
     private let lock = NSLock()
