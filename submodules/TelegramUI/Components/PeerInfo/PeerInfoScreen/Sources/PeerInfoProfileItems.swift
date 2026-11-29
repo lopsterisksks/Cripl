@@ -131,12 +131,23 @@ func infoItems(
         // PHANTOM inventory is a local profile decoration; no Telegram gift/NFT ownership is modified.
         if user.id == context.account.peerId, PhantomStore.shared.isUnlocked {
             let profileGifts = PhantomStore.shared.visualGifts
-            let displayedGifts = profileGifts.filter { $0.isWorn || $0.isPinned }
-            if !displayedGifts.isEmpty {
-                let giftNames = displayedGifts.map { "\($0.isWorn ? "◈" : "📌") \($0.title)" }.joined(separator: "  ·  ")
-                items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_profile_gifts"), label: "PHANTOM · подарки", text: giftNames, textColor: .accent, textBehavior: .multiLine(maxLines: 4, enabledEntities: []), action: { _, _ in
-                    interaction.getController()?.push(phantomController(context: context))
-                }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
+            let displayedGifts = profileGifts.filter { $0.isWorn } + profileGifts.filter { $0.isPinned && !$0.isWorn }
+            let phantomTrack = PhantomStore.shared.string(.soundCloudURL)
+            let hasPhantomTrack = !phantomTrack.isEmpty && PhantomStore.isSoundCloudURL(phantomTrack)
+            let phantomSpin = PhantomStore.shared.bool(.vinylSpin, default: true)
+            if !displayedGifts.isEmpty || hasPhantomTrack {
+                items[.peerInfoTrailing]!.append(PeerInfoScreenPhantomShowcaseItem(
+                    id: AnyHashable("phantom_profile_showcase"),
+                    gifts: displayedGifts,
+                    trackURL: hasPhantomTrack ? phantomTrack : "",
+                    spin: phantomSpin,
+                    openGifts: {
+                        interaction.getController()?.push(phantomController(context: context))
+                    },
+                    openPlayer: {
+                        context.sharedContext.applicationBindings.presentNativeController(PhantomPlayerController(trackURL: phantomTrack, spinEnabled: phantomSpin))
+                    }
+                ))
             }
         }
         let ItemCallList = 1000
