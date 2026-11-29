@@ -8,8 +8,8 @@ on:
 
 jobs:
   build:
-    runs-on: macos-13
-
+    runs-on: xcode-27
+    
     steps:
       - uses: actions/checkout@v2
         with:
@@ -18,8 +18,8 @@ jobs:
 
       - name: Set active Xcode path
         run: |
-          XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
-          sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+          ls /Applications | grep -i xcode
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)/Contents/Developer"
 
       - name: Create canonical source directory
         run: |
