@@ -479,8 +479,18 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(user.phone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? ""), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
-            interaction.openSettings(.phoneNumber)
+        // PHANTOM: when unlocked, the number row shows the local number and tapping edits it (display only, never changes the real number).
+        let phantomLocalNumber = PhantomStore.shared.ownText(.ownNumber, accountPeerId: context.account.peerId.toInt64(), peerId: user.id.toInt64())
+        let realPhoneLabel = user.phone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? ""
+        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(phantomLocalNumber ?? realPhoneLabel), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
+            if PhantomStore.shared.isUnlocked {
+                phantomPresentTextEditor(context: context, title: "PHANTOM · номер", value: PhantomStore.shared.string(.ownNumber), limit: 32, apply: { value in
+                    PhantomStore.shared.set(.ownNumber, value)
+                    interaction.requestLayout(true)
+                })
+            } else {
+                interaction.openSettings(.phoneNumber)
+            }
         }))
     }
     var username = ""

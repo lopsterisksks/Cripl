@@ -116,14 +116,14 @@ func infoItems(
         }, longTapAction: nil, contextAction: nil, requestLayout: { animated in
             interaction.requestLayout(animated)
         }))
-        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_username"), label: "PHANTOM · визуальный username", text: localUsername ?? "—", textColor: .accent, action: { _, _ in
-            phantomPresentTextEditor(context: context, title: "PHANTOM · визуальный username", value: localUsername ?? "", limit: 64, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "username", value: $0) })
+        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_username"), label: "PHANTOM · username", text: localUsername ?? "—", textColor: .accent, action: { _, _ in
+            phantomPresentTextEditor(context: context, title: "PHANTOM · username", value: localUsername ?? "", limit: 64, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "username", value: $0) })
         }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
-        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_number"), label: "PHANTOM · визуальный номер", text: localNumber ?? "—", textColor: .accent, action: { _, _ in
-            phantomPresentTextEditor(context: context, title: "PHANTOM · визуальный номер", value: localNumber ?? "", limit: 32, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "number", value: $0) })
+        items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_number"), label: "PHANTOM · номер", text: localNumber ?? "—", textColor: .accent, action: { _, _ in
+            phantomPresentTextEditor(context: context, title: "PHANTOM · номер", value: localNumber ?? "", limit: 32, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "number", value: $0) })
         }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
         items[.peerInfoTrailing]!.append(PeerInfoScreenLabeledValueItem(id: AnyHashable("phantom_badge"), label: "PHANTOM · значок профиля", text: localBadge ?? "—", textColor: .accent, action: { _, _ in
-            phantomPresentTextEditor(context: context, title: "PHANTOM · значок профиля (не Telegram Verified)", value: localBadge ?? "", limit: 32, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "badge", value: $0) })
+            phantomPresentTextEditor(context: context, title: "PHANTOM · значок профиля", value: localBadge ?? "", limit: 32, apply: { PhantomStore.shared.setPeerCosmetic(peerId: peerKey, key: "badge", value: $0) })
         }, longTapAction: nil, contextAction: nil, requestLayout: { animated in interaction.requestLayout(animated) }))
     }
     
@@ -131,16 +131,21 @@ func infoItems(
         // PHANTOM inventory is a local profile decoration; no Telegram gift/NFT ownership is modified.
         if user.id == context.account.peerId, PhantomStore.shared.isUnlocked {
             let profileGifts = PhantomStore.shared.visualGifts
-            let displayedGifts = profileGifts.filter { $0.isWorn } + profileGifts.filter { $0.isPinned && !$0.isWorn }
+            let displayedGifts = profileGifts.filter { $0.isPinned } + profileGifts.filter { !$0.isPinned && $0.isWorn } + profileGifts.filter { !$0.isPinned && !$0.isWorn }
             let phantomTrack = PhantomStore.shared.string(.soundCloudURL)
             let hasPhantomTrack = !phantomTrack.isEmpty && PhantomStore.isSoundCloudURL(phantomTrack)
             let phantomSpin = PhantomStore.shared.bool(.vinylSpin, default: true)
-            if !displayedGifts.isEmpty || hasPhantomTrack {
+            do {
                 items[.peerInfoTrailing]!.append(PeerInfoScreenPhantomShowcaseItem(
                     id: AnyHashable("phantom_profile_showcase"),
                     gifts: displayedGifts,
                     trackURL: hasPhantomTrack ? phantomTrack : "",
                     spin: phantomSpin,
+                    starsText: String(PhantomStore.shared.visualStarsBalance),
+                    tonText: String(format: "%.2f", PhantomStore.shared.visualTonBalance),
+                    openCard: {
+                        context.sharedContext.applicationBindings.presentNativeController(PhantomCardController())
+                    },
                     openGifts: {
                         interaction.getController()?.push(phantomController(context: context))
                     },
