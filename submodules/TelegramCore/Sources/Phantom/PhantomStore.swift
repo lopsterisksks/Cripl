@@ -316,6 +316,21 @@ public final class PhantomStore {
         return added.count
     }
 
+    /// Market purchase done inside the app only: takes the price from the local balance and adds the NFT to the local inventory. Returns false when the local balance is too small.
+    public func buyVisualMarketGift(slug: String, price: Int64, isTon: Bool) -> Bool {
+        if isTon {
+            let cost = Double(price) / 1_000_000_000.0
+            let balance = self.visualTonBalance
+            guard cost <= balance else { return false }
+            self.setVisualTon(balance - cost)
+        } else {
+            guard price <= Int64(self.visualStarsBalance) else { return false }
+            self.addVisualOperation(delta: -Int(price))
+        }
+        _ = self.addVisualNFTs(slug)
+        return true
+    }
+
     /// Called when something outside the store (a downloaded gift picture) changed what the screens should draw.
     public func notifyChanged() { self.bump() }
 
@@ -346,6 +361,23 @@ public final class PhantomStore {
         card.stickers.removeAll(where: { $0.gift == id })
         if let data = try? JSONEncoder().encode(card) { self.defaults.set(data, forKey: Key.card.rawValue) }
         self.appendTransaction(PhantomTransaction(id: UUID().uuidString, title: PhantomStore.localized(ru: "Удалён · ", en: "Removed · ") + title, amount: 0, date: Date()))
+        self.bump()
+    }
+
+    /// "Send NFT": removes the gift from the local inventory and logs a visual transfer to the given recipient. Nothing is sent through Telegram.
+    public func sendVisualGift(id: String, recipient: String) {
+        self.economyLock.lock()
+        defer { self.economyLock.unlock() }
+        var gifts = self.visualGifts
+        guard let index = gifts.firstIndex(where: { $0.id == id }) else { return }
+        let title = gifts[index].title
+        gifts.remove(at: index)
+        if let data = try? JSONEncoder().encode(gifts) { self.defaults.set(data, forKey: Key.gifts.rawValue) }
+        var card = self.visualCard
+        card.stickers.removeAll(where: { $0.gift == id })
+        if let data = try? JSONEncoder().encode(card) { self.defaults.set(data, forKey: Key.card.rawValue) }
+        let to = recipient.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.appendTransaction(PhantomTransaction(id: UUID().uuidString, title: PhantomStore.localized(ru: "Отправка · ", en: "Sent · ") + title + (to.isEmpty ? "" : " → " + to), amount: 0, date: Date()))
         self.bump()
     }
 
