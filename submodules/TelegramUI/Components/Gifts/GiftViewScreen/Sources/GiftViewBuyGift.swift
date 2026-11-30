@@ -52,9 +52,10 @@ public func buyStarGiftImpl(
         }
         
         if PhantomStore.shared.isUnlocked {
-            let bought = PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: finalPrice.amount.value, isTon: finalPrice.currency == .ton)
+            let bought = PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: finalPrice.amount.value, isTon: finalPrice.currency == .ton, unique: uniqueGift)
             beforeCompletion()
             if bought {
+                let _ = phantomAddSavedPurchaseNote(account: context.account, title: "\(uniqueGift.title) #\(uniqueGift.number)", price: finalPrice.amount.value, isTon: finalPrice.currency == .ton).start()
                 completion()
             } else if let controller = getController() {
                 controller.present(textAlertController(context: context, title: nil, text: "Недостаточно средств", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})], parseMarkdown: true), in: .window(.root))

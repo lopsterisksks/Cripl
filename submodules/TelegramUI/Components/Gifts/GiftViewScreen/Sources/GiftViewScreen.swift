@@ -2461,6 +2461,16 @@ private final class GiftViewSheetContent: CombinedComponent {
             let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
             let giftTitle = "\(uniqueGift.title) #\(formatCollectibleNumber(uniqueGift.number, dateTimeFormat: presentationData.dateTimeFormat))"
             
+            if PhantomStore.shared.isUnlocked {
+                if let price = acceptedPrice ?? uniqueGift.resellAmounts?.first, PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: price.amount.value, isTon: price.currency == .ton, unique: uniqueGift) {
+                    let _ = phantomAddSavedPurchaseNote(account: context.account, title: giftTitle, price: price.amount.value, isTon: price.currency == .ton).start()
+                    controller.dismiss()
+                } else {
+                    controller.present(textAlertController(context: context, title: nil, text: "Недостаточно средств", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})], parseMarkdown: true), in: .window(.root))
+                }
+                return
+            }
+            
             if let resellTooEarlyTimestamp = self.resellTooEarlyTimestamp {
                 let dateString = stringForFullDate(timestamp: resellTooEarlyTimestamp, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat)
                 let alertController = textAlertController(
