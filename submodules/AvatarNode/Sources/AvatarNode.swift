@@ -1800,7 +1800,6 @@ private enum PhantomAvatarDecor {
         let s = min(size.width, size.height)
         let root = CALayer()
         root.frame = CGRect(origin: .zero, size: size)
-        root.isUserInteractionEnabled = false
         let fur = UIColor(white: 0.96, alpha: 1.0)
         let pink = UIColor(red: 1.0, green: 0.62, blue: 0.74, alpha: 1.0)
         let outline = UIColor(white: 0.12, alpha: 1.0)
