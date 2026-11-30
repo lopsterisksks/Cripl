@@ -3143,12 +3143,57 @@ public final class ProfileGiftsContext {
             
             self.impl.with { impl in
                 disposable.set(impl.state.start(next: { value in
-                    subscriber.putNext(value)
+                    subscriber.putNext(self.withPhantomGifts(value))
                 }))
             }
             
             return disposable
         }
+    }
+    
+    private let phantomIsOwn: Bool
+    
+    /// PHANTOM: puts the gifts bought on the market inside the app at the top of the own profile list. Local only.
+    private func withPhantomGifts(_ state: ProfileGiftsContext.State) -> ProfileGiftsContext.State {
+        guard self.phantomIsOwn, self.collectionId == nil, PhantomStore.shared.isUnlocked else { return state }
+        let stored = PhantomStore.shared.marketGifts
+        if stored.isEmpty { return state }
+        var local: [ProfileGiftsContext.State.StarGift] = []
+        for entry in stored {
+            guard let unique = try? JSONDecoder().decode(StarGift.UniqueGift.self, from: entry.data) else { continue }
+            local.append(ProfileGiftsContext.State.StarGift(
+                gift: .unique(unique),
+                reference: nil,
+                fromPeer: nil,
+                date: entry.date,
+                text: nil,
+                entities: nil,
+                nameHidden: false,
+                savedToProfile: true,
+                pinnedToTop: entry.pinned,
+                convertStars: nil,
+                canUpgrade: false,
+                canExportDate: nil,
+                upgradeStars: nil,
+                transferStars: nil,
+                canTransferDate: nil,
+                canResaleDate: nil,
+                collectionIds: nil,
+                prepaidUpgradeHash: nil,
+                upgradeSeparate: false,
+                dropOriginalDetailsStars: nil,
+                number: nil,
+                isRefunded: false,
+                canCraftAt: nil
+            ))
+        }
+        if local.isEmpty { return state }
+        local.sort { ($0.pinnedToTop ? 1 : 0) > ($1.pinnedToTop ? 1 : 0) }
+        var result = state
+        result.gifts = local + state.gifts
+        result.filteredGifts = local + state.filteredGifts
+        result.count = (state.count ?? 0) + Int32(local.count)
+        return result
     }
     
     public let peerId: EnginePeer.Id
@@ -3163,6 +3208,7 @@ public final class ProfileGiftsContext {
         limit: Int32 = 36
     ) {
         self.peerId = peerId
+        self.phantomIsOwn = (account.peerId == peerId)
         self.collectionId = collectionId
         
         let queue = self.queue
