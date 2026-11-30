@@ -167,7 +167,8 @@ public final class PhantomStore {
         get {
             guard let data = self.defaults.data(forKey: Key.gifts.rawValue),
                   let values = try? JSONDecoder().decode([PhantomGift].self, from: data) else { return [] }
-            return values
+            // Only real NFTs (added by link or bought on the market); the old built-in drawn gifts are gone.
+            return values.filter { $0.id.hasPrefix("nft:") }
         }
         set {
             if let data = try? JSONEncoder().encode(newValue) { self.defaults.set(data, forKey: Key.gifts.rawValue) }
@@ -316,8 +317,65 @@ public final class PhantomStore {
         return added.count
     }
 
+    // Market NFTs kept as full gift objects so the profile Gifts tab can draw them like real gifts.
+    private static let marketKey = "phantom.market.gifts"
+
+    public struct MarketGift: Codable {
+        public var slug: String
+        public var data: Data
+        public var pinned: Bool
+        public var date: Int32
+    }
+
+    public var marketGifts: [MarketGift] {
+        guard let data = self.defaults.data(forKey: PhantomStore.marketKey),
+              let value = try? JSONDecoder().decode([MarketGift].self, from: data) else { return [] }
+        return value
+    }
+
+    public func storeMarketGift(_ gift: StarGift.UniqueGift) {
+        guard let data = try? JSONEncoder().encode(gift) else { return }
+        var list = self.marketGifts
+        guard !list.contains(where: { $0.slug == gift.slug }) else { return }
+        list.append(MarketGift(slug: gift.slug, data: data, pinned: false, date: Int32(Date().timeIntervalSince1970)))
+        if let encoded = try? JSONEncoder().encode(list) { self.defaults.set(encoded, forKey: PhantomStore.marketKey) }
+        self.bump()
+    }
+
+    public func setMarketGiftPinned(slug: String, pinned: Bool) {
+        var list = self.marketGifts
+        guard let index = list.firstIndex(where: { $0.slug == slug }) else { return }
+        list[index].pinned = pinned
+        if let encoded = try? JSONEncoder().encode(list) { self.defaults.set(encoded, forKey: PhantomStore.marketKey) }
+        self.bump()
+    }
+
+    public func removeMarketGift(slug: String) {
+        let list = self.marketGifts.filter { $0.slug != slug }
+        if let encoded = try? JSONEncoder().encode(list) { self.defaults.set(encoded, forKey: PhantomStore.marketKey) }
+        self.bump()
+    }
+
+    /// The GRAM wallet card of the own profile, built from the local TON balance (no stickers). Local only.
+    public func localWalletCard() -> WalletCard? {
+        let balance = Int64((self.visualTonBalance * 1_000_000_000.0).rounded())
+        guard balance > 0 else { return nil }
+        let address = "UQ" + String(repeating: "A", count: 46)
+        // Stickers on the card come from the gifts bought on the market inside the app (up to 4, pinned first).
+        let spots: [(Double, Double, Double)] = [(24.0, 48.0, -12.0), (52.0, 62.0, 8.0), (80.0, 40.0, 14.0), (34.0, 80.0, -6.0)]
+        var stickers: [WalletCard.Sticker] = []
+        let owned = self.marketGifts.sorted { ($0.pinned ? 1 : 0) > ($1.pinned ? 1 : 0) }
+        for (index, entry) in owned.prefix(spots.count).enumerated() {
+            guard let unique = try? JSONDecoder().decode(StarGift.UniqueGift.self, from: entry.data) else { continue }
+            let spot = spots[index]
+            let item = WalletNftItem(collectionAddress: nil, address: "EQ" + entry.slug, ownerAddress: address, index: String(unique.number), name: unique.title, description: nil, image: nil, imageSmall: nil, contentUrl: nil, lottie: nil, attributes: nil, extra: nil, gift: unique)
+            stickers.append(WalletCard.Sticker(coordinates: MediaArea.Coordinates(x: spot.0, y: spot.1, width: 22.0, height: 34.0, rotation: spot.2, cornerRadius: nil), nft: item))
+        }
+        return WalletCard(address: address, balance: balance, stickers: stickers, backgroundNft: nil)
+    }
+
     /// Market purchase done inside the app only: takes the price from the local balance and adds the NFT to the local inventory. Returns false when the local balance is too small.
-    public func buyVisualMarketGift(slug: String, price: Int64, isTon: Bool) -> Bool {
+    public func buyVisualMarketGift(slug: String, price: Int64, isTon: Bool, unique: StarGift.UniqueGift? = nil) -> Bool {
         if isTon {
             let cost = Double(price) / 1_000_000_000.0
             let balance = self.visualTonBalance
@@ -328,6 +386,9 @@ public final class PhantomStore {
             self.addVisualOperation(delta: -Int(price))
         }
         _ = self.addVisualNFTs(slug)
+        if let unique {
+            self.storeMarketGift(unique)
+        }
         return true
     }
 
@@ -356,6 +417,9 @@ public final class PhantomStore {
         guard let index = gifts.firstIndex(where: { $0.id == id }) else { return }
         let title = gifts[index].title
         gifts.remove(at: index)
+        if let entry = self.marketGifts.first(where: { "nft:" + $0.slug.lowercased() == id }) {
+            self.removeMarketGift(slug: entry.slug)
+        }
         if let data = try? JSONEncoder().encode(gifts) { self.defaults.set(data, forKey: Key.gifts.rawValue) }
         var card = self.visualCard
         card.stickers.removeAll(where: { $0.gift == id })
@@ -372,6 +436,9 @@ public final class PhantomStore {
         guard let index = gifts.firstIndex(where: { $0.id == id }) else { return }
         let title = gifts[index].title
         gifts.remove(at: index)
+        if let entry = self.marketGifts.first(where: { "nft:" + $0.slug.lowercased() == id }) {
+            self.removeMarketGift(slug: entry.slug)
+        }
         if let data = try? JSONEncoder().encode(gifts) { self.defaults.set(data, forKey: Key.gifts.rawValue) }
         var card = self.visualCard
         card.stickers.removeAll(where: { $0.gift == id })
@@ -394,6 +461,9 @@ public final class PhantomStore {
         }
         if let pinned = pinned {
             gifts[index].isPinned = pinned
+            if let entry = self.marketGifts.first(where: { "nft:" + $0.slug.lowercased() == id }) {
+                self.setMarketGiftPinned(slug: entry.slug, pinned: pinned)
+            }
             operation = (pinned ? PhantomStore.localized(ru: "Закреплён · ", en: "Pinned · ") : PhantomStore.localized(ru: "Откреплён · ", en: "Unpinned · ")) + gifts[index].title
         }
         if let data = try? JSONEncoder().encode(gifts) { self.defaults.set(data, forKey: Key.gifts.rawValue) }
@@ -525,11 +595,13 @@ public enum PhantomLook {
     }
 
     /// Avatar frames: a gradient ring around the avatar (drawn locally).
-    public static let frames: [String] = ["None", "Ring", "Dual", "Dashed", "Pulse"]
+    public static let frames: [String] = ["None", "Ring", "Dual", "Dashed", "Pulse", "Rainbow", "Cat", "Bear", "Crown", "Sparkle"]
 
     /// Own badges. SF Symbols that do not look like a verification check.
     public static let badges: [(name: String, symbol: String)] = [
-        ("None", ""), ("Ghost", "eye.slash.fill"), ("Moon", "moon.stars.fill"), ("Bolt", "bolt.fill"), ("Crown", "crown.fill"), ("Orbit", "atom"), ("Flame", "flame.fill")
+        ("None", ""), ("Ghost", "eye.slash.fill"), ("Moon", "moon.stars.fill"), ("Bolt", "bolt.fill"), ("Crown", "crown.fill"), ("Orbit", "atom"), ("Flame", "flame.fill"),
+        ("Cat", "pawprint.fill"), ("Paw", "pawprint.fill"), ("Sparkles", "sparkles"), ("Star", "star.fill"), ("Heart", "heart.fill"), ("Diamond", "diamond.fill"),
+        ("Rocket", "paperplane.fill"), ("Cherry", "leaf.fill"), ("Skull", "eye.slash.fill"), ("Rainbow", "sun.max.fill"), ("Unicorn", "sparkles"), ("Fox", "pawprint.fill"), ("Butterfly", "leaf.fill")
     ]
     public static func badgeEmoji(named name: String) -> String? {
         switch name {
@@ -539,6 +611,19 @@ public enum PhantomLook {
         case "Crown": return "👑"
         case "Orbit": return "⚛️"
         case "Flame": return "🔥"
+        case "Cat": return "🐱"
+        case "Paw": return "🐾"
+        case "Sparkles": return "✨"
+        case "Star": return "🌟"
+        case "Heart": return "💜"
+        case "Diamond": return "💎"
+        case "Rocket": return "🚀"
+        case "Cherry": return "🍒"
+        case "Skull": return "💀"
+        case "Rainbow": return "🌈"
+        case "Unicorn": return "🦄"
+        case "Fox": return "🦊"
+        case "Butterfly": return "🦋"
         default: return nil
         }
     }
