@@ -210,7 +210,7 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.pageLook, PhantomStrings.lookPage, v(.theme, "Phantom"), "paintpalette.fill", 0))
         e.append(.row(PhantomRow.pageMusic, PhantomStrings.musicPage, "", "opticaldisc.fill", 3))
         e.append(.row(PhantomRow.economy, PhantomStrings.economyPage, "\(s.visualStarsBalance) ⭐", "brand:stars", 2))
-        e.append(.row(PhantomRow.gifts, PhantomStrings.giftsPage, "\(s.visualGifts.count) / \(PhantomStore.visualGiftCatalog.count)", "brand:gift:Epic:gift.fill", 1))
+        e.append(.row(PhantomRow.gifts, PhantomStrings.giftsPage, "\(s.visualGifts.count)", "brand:gift:Epic:gift.fill", 1))
         e.append(.header(70, ""))
         e.append(.destructive(PhantomRow.reset, PhantomStrings.reset))
     case .look:
@@ -251,15 +251,10 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(60, PhantomStrings.giftsPage))
         let owned = s.visualGifts
-        let catalog = PhantomStore.visualGiftCatalog
-        e.append(.footer(61, "\(owned.count) / \(catalog.count) · \(PhantomStrings.inventory)"))
+        e.append(.footer(61, "\(owned.count) · \(PhantomStrings.inventory)"))
         e.append(.row(PhantomRow.addNFT, PhantomStrings.addNFT, "", "link.badge.plus", 1))
         e.append(.row(PhantomRow.myGifts, PhantomStrings.myGiftsTitle, "\(owned.count)", "shippingbox.fill", 4))
         e.append(.row(PhantomRow.sendNFT, "Отправить NFT", "", "paperplane.fill", 2))
-        for (index, gift) in catalog.enumerated() {
-            let have = owned.contains(where: { $0.id == gift.id })
-            e.append(.row(PhantomRow.buyGiftBase + Int32(index), have ? gift.title : "\(PhantomStrings.buy) · \(gift.title)", have ? PhantomStrings.owned : "\(gift.price) ⭐ · \(gift.rarity)", "brand:gift:\(gift.rarity):\(gift.symbol)", index))
-        }
         for (index, gift) in owned.enumerated() {
             e.append(.row(PhantomRow.manageGiftBase + Int32(index * 2), "\(PhantomStrings.wear) · \(gift.title)", gift.isWorn ? PhantomStrings.worn : PhantomStrings.notWorn, "brand:gift:\(gift.rarity):\(gift.symbol)", index))
             e.append(.row(PhantomRow.manageGiftBase + Int32(index * 2 + 1), "\(PhantomStrings.pin) · \(gift.title)", gift.isPinned ? PhantomStrings.pinned : PhantomStrings.notPinned, "pin.fill", index))
@@ -426,6 +421,15 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
                     guard let value = value, !value.isEmpty else { return }
                     if PhantomStore.shared.addVisualNFTs(value) == 0 {
                         presentImpl?(textAlertController(context: context, title: "PHANTOM", text: PhantomStrings.nftBad, actions: [TextAlertAction(type: .defaultAction, title: "OK", action: {})]))
+                    } else {
+                        // Download the full gift data so the NFT shows on the profile Gifts tab and as a card sticker.
+                        for token in value.components(separatedBy: CharacterSet(charactersIn: " \t\n\r,;")) where !token.isEmpty {
+                            guard let slug = PhantomStore.nftSlug(from: token) else { continue }
+                            let _ = (context.engine.payments.getUniqueStarGift(slug: slug)
+                            |> deliverOnMainQueue).start(next: { gift in
+                                PhantomStore.shared.storeMarketGift(gift)
+                            })
+                        }
                     }
                 }))
             case PhantomRow.starsBalance:
