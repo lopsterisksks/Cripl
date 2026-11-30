@@ -1272,7 +1272,7 @@ final class GiftStoreScreenComponent: Component {
             guard let component = self.component, let starsContext = component.context.starsContext, let tonContext = component.context.tonContext, let controller = self.environment?.controller() else {
                 return
             }
-            let tonBalance = tonContext.currentState?.balance.value ?? 0
+            let tonBalance = PhantomStore.shared.isUnlocked ? Int64((PhantomStore.shared.visualTonBalance * 1_000_000_000.0).rounded()) : (tonContext.currentState?.balance.value ?? 0)
             if tonBalance == 0 {
                 let starsController = component.context.sharedContext.makeStarsTransactionsScreen(context: component.context, starsContext: starsContext)
                 controller.push(starsController)
@@ -1290,8 +1290,8 @@ final class GiftStoreScreenComponent: Component {
             )
             |> take(1)
             |> map { [weak self] starsState, tonState -> [ContextMenuItem] in
-                let starsBalance = starsState?.balance ?? .zero
-                let tonBalance = tonState?.balance.value ?? 0
+                let starsBalance = PhantomStore.shared.isUnlocked ? StarsAmount(value: Int64(PhantomStore.shared.visualStarsBalance), nanos: 0) : (starsState?.balance ?? .zero)
+                let tonBalance = PhantomStore.shared.isUnlocked ? Int64((PhantomStore.shared.visualTonBalance * 1_000_000_000.0).rounded()) : (tonState?.balance.value ?? 0)
                 
                 var items: [ContextMenuItem] = []
                 
