@@ -130,8 +130,6 @@ func infoItems(
     if case let .user(user) = data.peer {
         // PHANTOM inventory is a local profile decoration; no Telegram gift/NFT ownership is modified.
         if user.id == context.account.peerId, PhantomStore.shared.isUnlocked {
-            let profileGifts = PhantomStore.shared.visualGifts
-            let displayedGifts = profileGifts.filter { $0.isPinned } + profileGifts.filter { !$0.isPinned && $0.isWorn } + profileGifts.filter { !$0.isPinned && !$0.isWorn }
             let phantomTrack = PhantomStore.shared.string(.soundCloudURL)
             let hasPhantomTrack = !phantomTrack.isEmpty && PhantomStore.isSoundCloudURL(phantomTrack)
             let phantomSpin = PhantomStore.shared.bool(.vinylSpin, default: true)
