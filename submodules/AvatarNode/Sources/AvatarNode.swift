@@ -1269,6 +1269,7 @@ public final class AvatarNode: ASDisplayNode {
     private var phantomIsOwn = false
     private var phantomRing: CAGradientLayer?
     private var phantomGlow: CAShapeLayer?
+    private var phantomDecor: CALayer?
     private var phantomObserver: NSObjectProtocol?
     
     public init(font: UIFont) {
@@ -1341,6 +1342,20 @@ public final class AvatarNode: ASDisplayNode {
             ring.startPoint = CGPoint(x: 0.0, y: 0.0)
             ring.endPoint = CGPoint(x: 1.0, y: 1.0)
             ring.colors = frameName == "Ring" ? [palette.accent.cgColor, palette.accent.cgColor] : [palette.accent.cgColor, palette.accent2.cgColor]
+            ring.type = .axial
+            ring.removeAnimation(forKey: "phantom.spin")
+            if frameName == "Rainbow" {
+                ring.type = .conic
+                ring.startPoint = CGPoint(x: 0.5, y: 0.5)
+                ring.endPoint = CGPoint(x: 0.5, y: 0.0)
+                ring.colors = [UIColor.systemRed, UIColor.systemOrange, UIColor.systemYellow, UIColor.systemGreen, UIColor.systemCyan, UIColor.systemBlue, UIColor.systemPurple, UIColor.systemRed].map { $0.cgColor }
+                let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+                spin.fromValue = 0.0
+                spin.toValue = Double.pi * 2.0
+                spin.duration = 3.0
+                spin.repeatCount = .infinity
+                ring.add(spin, forKey: "phantom.spin")
+            }
             let mask = CAShapeLayer()
             let rect = CGRect(origin: .zero, size: outer.size).insetBy(dx: line / 2.0, dy: line / 2.0)
             mask.path = UIBezierPath(ovalIn: rect).cgPath
@@ -1363,7 +1378,16 @@ public final class AvatarNode: ASDisplayNode {
             }
         } else {
             self.phantomRing?.removeAnimation(forKey: "phantom.pulse")
+            self.phantomRing?.removeAnimation(forKey: "phantom.spin")
             self.phantomRing?.isHidden = true
+        }
+
+        self.phantomDecor?.removeFromSuperlayer()
+        self.phantomDecor = nil
+        if active, ["Cat", "Bear", "Crown", "Sparkle"].contains(frameName) {
+            let decor = PhantomAvatarDecor.make(kind: frameName, size: self.bounds.size, accent: palette.accent, accent2: palette.accent2)
+            self.layer.addSublayer(decor)
+            self.phantomDecor = decor
         }
 
         if active && glowOn {
@@ -1705,3 +1729,150 @@ public final class AvatarNode: ASDisplayNode {
     }
 }
 
+
+
+/// PHANTOM: drawn decorations around the own avatar (cat ears and paws, bear ears, crown, sparkles). Local only.
+private enum PhantomAvatarDecor {
+    private static func shape(_ path: UIBezierPath, fill: UIColor, stroke: UIColor? = nil, line: CGFloat = 0.0) -> CAShapeLayer {
+        let layer = CAShapeLayer()
+        layer.path = path.cgPath
+        layer.fillColor = fill.cgColor
+        if let stroke = stroke {
+            layer.strokeColor = stroke.cgColor
+            layer.lineWidth = line
+            layer.lineJoin = .round
+        }
+        return layer
+    }
+
+    private static func triangle(_ p1: CGPoint, _ p2: CGPoint, _ p3: CGPoint, round r: CGFloat) -> UIBezierPath {
+        let path = UIBezierPath()
+        path.move(to: p1)
+        path.addLine(to: p2)
+        path.addLine(to: p3)
+        path.close()
+        return path
+    }
+
+    private static func ears(_ root: CALayer, s: CGFloat, round: Bool, color: UIColor, inner: UIColor, outline: UIColor) {
+        let line = max(1.0, s * 0.03)
+        for side in [-1.0, 1.0] as [CGFloat] {
+            let cx = s * 0.5 + side * s * 0.34
+            let outer: UIBezierPath
+            let inn: UIBezierPath
+            if round {
+                outer = UIBezierPath(ovalIn: CGRect(x: cx - s * 0.17, y: -s * 0.10, width: s * 0.34, height: s * 0.34))
+                inn = UIBezierPath(ovalIn: CGRect(x: cx - s * 0.095, y: -s * 0.03, width: s * 0.19, height: s * 0.19))
+            } else {
+                let base = s * 0.5 + side * s * 0.14
+                outer = triangle(CGPoint(x: base, y: s * 0.12), CGPoint(x: s * 0.5 + side * s * 0.43, y: -s * 0.17), CGPoint(x: s * 0.5 + side * s * 0.49, y: s * 0.28), round: 0.0)
+                inn = triangle(CGPoint(x: s * 0.5 + side * s * 0.22, y: s * 0.10), CGPoint(x: s * 0.5 + side * s * 0.41, y: -s * 0.08), CGPoint(x: s * 0.5 + side * s * 0.44, y: s * 0.22), round: 0.0)
+            }
+            let ear = CALayer()
+            ear.addSublayer(shape(outer, fill: color, stroke: outline, line: line))
+            ear.addSublayer(shape(inn, fill: inner))
+            root.insertSublayer(ear, at: 0)
+            let wiggle = CABasicAnimation(keyPath: "transform.rotation.z")
+            wiggle.fromValue = -0.05 * side
+            wiggle.toValue = 0.05 * side
+            wiggle.duration = 0.9
+            wiggle.autoreverses = true
+            wiggle.repeatCount = .infinity
+            ear.frame = CGRect(x: 0.0, y: 0.0, width: s, height: s)
+            ear.anchorPoint = CGPoint(x: 0.5 + side * 0.3, y: 0.3)
+            ear.position = CGPoint(x: s * (0.5 + side * 0.3), y: s * 0.3)
+            ear.add(wiggle, forKey: "wiggle")
+        }
+    }
+
+    private static func paw(_ root: CALayer, center: CGPoint, s: CGFloat, color: UIColor, pad: UIColor, outline: UIColor) {
+        let line = max(1.0, s * 0.025)
+        let palm = shape(UIBezierPath(ovalIn: CGRect(x: center.x - s * 0.11, y: center.y - s * 0.05, width: s * 0.22, height: s * 0.18)), fill: color, stroke: outline, line: line)
+        root.addSublayer(palm)
+        for dx in [-0.11, 0.0, 0.11] as [CGFloat] {
+            let toe = shape(UIBezierPath(ovalIn: CGRect(x: center.x + dx * s - s * 0.05, y: center.y - s * 0.14 - (dx == 0.0 ? s * 0.03 : 0.0), width: s * 0.10, height: s * 0.11)), fill: color, stroke: outline, line: line)
+            root.addSublayer(toe)
+        }
+        root.addSublayer(shape(UIBezierPath(ovalIn: CGRect(x: center.x - s * 0.06, y: center.y - s * 0.01, width: s * 0.12, height: s * 0.09)), fill: pad))
+    }
+
+    static func make(kind: String, size: CGSize, accent: UIColor, accent2: UIColor) -> CALayer {
+        let s = min(size.width, size.height)
+        let root = CALayer()
+        root.frame = CGRect(origin: .zero, size: size)
+        root.isUserInteractionEnabled = false
+        let fur = UIColor(white: 0.96, alpha: 1.0)
+        let pink = UIColor(red: 1.0, green: 0.62, blue: 0.74, alpha: 1.0)
+        let outline = UIColor(white: 0.12, alpha: 1.0)
+        switch kind {
+        case "Cat":
+            ears(root, s: s, round: false, color: fur, inner: pink, outline: outline)
+            paw(root, center: CGPoint(x: s * 0.2, y: s * 0.98), s: s, color: fur, pad: pink, outline: outline)
+            paw(root, center: CGPoint(x: s * 0.8, y: s * 0.98), s: s, color: fur, pad: pink, outline: outline)
+        case "Bear":
+            let brown = UIColor(red: 0.62, green: 0.42, blue: 0.27, alpha: 1.0)
+            ears(root, s: s, round: true, color: brown, inner: UIColor(red: 0.87, green: 0.7, blue: 0.55, alpha: 1.0), outline: outline)
+            paw(root, center: CGPoint(x: s * 0.2, y: s * 0.98), s: s, color: brown, pad: UIColor(red: 0.87, green: 0.7, blue: 0.55, alpha: 1.0), outline: outline)
+            paw(root, center: CGPoint(x: s * 0.8, y: s * 0.98), s: s, color: brown, pad: UIColor(red: 0.87, green: 0.7, blue: 0.55, alpha: 1.0), outline: outline)
+        case "Crown":
+            let crown = UIBezierPath()
+            let left = s * 0.22, right = s * 0.78, base = s * 0.04, top = -s * 0.24
+            crown.move(to: CGPoint(x: left, y: base))
+            crown.addLine(to: CGPoint(x: left - s * 0.02, y: top + s * 0.06))
+            crown.addLine(to: CGPoint(x: s * 0.36, y: base - s * 0.08))
+            crown.addLine(to: CGPoint(x: s * 0.5, y: top))
+            crown.addLine(to: CGPoint(x: s * 0.64, y: base - s * 0.08))
+            crown.addLine(to: CGPoint(x: right + s * 0.02, y: top + s * 0.06))
+            crown.addLine(to: CGPoint(x: right, y: base))
+            crown.close()
+            let gold = CAGradientLayer()
+            gold.frame = root.bounds.insetBy(dx: -s, dy: -s)
+            gold.colors = [UIColor(red: 1.0, green: 0.88, blue: 0.35, alpha: 1.0).cgColor, UIColor(red: 0.95, green: 0.62, blue: 0.1, alpha: 1.0).cgColor]
+            let mask = shape(crown, fill: .black)
+            mask.frame = CGRect(x: s, y: s, width: size.width, height: size.height)
+            gold.mask = mask
+            root.addSublayer(gold)
+            root.addSublayer(shape(crown, fill: .clear, stroke: outline, line: max(1.0, s * 0.025)))
+            for x in [0.5, 0.2, 0.8] as [CGFloat] {
+                root.addSublayer(shape(UIBezierPath(ovalIn: CGRect(x: s * x - s * 0.03, y: x == 0.5 ? top - s * 0.03 : top + s * 0.04, width: s * 0.06, height: s * 0.06)), fill: accent))
+            }
+            let bob = CABasicAnimation(keyPath: "transform.translation.y")
+            bob.fromValue = 0.0
+            bob.toValue = -s * 0.03
+            bob.duration = 1.1
+            bob.autoreverses = true
+            bob.repeatCount = .infinity
+            root.add(bob, forKey: "bob")
+        default:
+            // Sparkle: twinkling four-point stars around the avatar.
+            let spots: [(CGFloat, CGFloat, CGFloat)] = [(0.02, 0.14, 0.16), (0.98, 0.22, 0.12), (0.88, 0.92, 0.17), (0.08, 0.86, 0.11), (0.5, -0.08, 0.13), (0.5, 1.08, 0.10)]
+            for (index, spot) in spots.enumerated() {
+                let r = s * spot.2
+                let c = CGPoint(x: s * spot.0, y: s * spot.1)
+                let star = UIBezierPath()
+                for i in 0..<8 {
+                    let angle = CGFloat(i) * .pi / 4.0
+                    let radius = i % 2 == 0 ? r : r * 0.28
+                    let point = CGPoint(x: c.x + cos(angle) * radius, y: c.y + sin(angle) * radius)
+                    if i == 0 { star.move(to: point) } else { star.addLine(to: point) }
+                }
+                star.close()
+                let layer = shape(star, fill: index % 2 == 0 ? accent : accent2)
+                layer.shadowColor = (index % 2 == 0 ? accent : accent2).cgColor
+                layer.shadowRadius = 4.0
+                layer.shadowOpacity = 0.9
+                layer.shadowOffset = .zero
+                layer.frame = root.bounds
+                let twinkle = CABasicAnimation(keyPath: "opacity")
+                twinkle.fromValue = 1.0
+                twinkle.toValue = 0.15
+                twinkle.duration = 0.7 + Double(index) * 0.15
+                twinkle.autoreverses = true
+                twinkle.repeatCount = .infinity
+                layer.add(twinkle, forKey: "twinkle")
+                root.addSublayer(layer)
+            }
+        }
+        return root
+    }
+}
