@@ -106,6 +106,10 @@ public final class StarsBalanceOverlayComponent: Component {
                             }
                             self.starsBalance = starsState?.balance.value ?? 0
                             self.tonBalance = tonState?.balance.value ?? 0
+                            if PhantomStore.shared.isUnlocked {
+                                self.starsBalance = Int64(PhantomStore.shared.visualStarsBalance)
+                                self.tonBalance = Int64((PhantomStore.shared.visualTonBalance * 1_000_000_000.0).rounded())
+                            }
                             if !self.isUpdating {
                                 self.state?.updated()
                             }
