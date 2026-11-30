@@ -561,8 +561,8 @@ public final class AccountContextImpl: AccountContext {
             strongSelf.tonGiftStickersPromise.set(.single(stickers))
         })
         
-        self.userLimitsConfigurationDisposable = (self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId))
-        |> mapToSignal { peer -> Signal<(Bool, EngineConfiguration.UserLimits), NoError> in
+        self.userLimitsConfigurationDisposable = (combineLatest(queue: Queue.mainQueue(), self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId)), PhantomStore.shared.changes)
+        |> mapToSignal { peer, _ -> Signal<(Bool, EngineConfiguration.UserLimits), NoError> in
             let isPremium = (peer?.isPremium ?? false) || (PhantomStore.shared.isUnlocked && PhantomLocalPremium.isOn)
             return self.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: isPremium))
             |> map { userLimits in
