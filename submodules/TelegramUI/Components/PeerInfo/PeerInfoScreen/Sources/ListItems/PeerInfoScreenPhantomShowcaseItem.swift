@@ -43,6 +43,8 @@ private final class PhantomShowcaseView: UIView {
     private let vinyl = PhantomVinylView()
     private let trackTitle = UILabel()
     private let trackSubtitle = UILabel()
+    private let playButton = UIImageView()
+    private var spinAllowed = true
 
     private var pillViews: [UIView] = []
     private var cardPreview: UIView?
@@ -60,6 +62,9 @@ private final class PhantomShowcaseView: UIView {
         self.addSubview(self.vinyl)
         self.addSubview(self.trackTitle)
         self.addSubview(self.trackSubtitle)
+        self.playButton.contentMode = .center
+        self.addSubview(self.playButton)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.playerChanged), name: PhantomInlinePlayer.didChange, object: nil)
         self.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapped(_:))))
     }
 
@@ -67,12 +72,21 @@ private final class PhantomShowcaseView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    @objc private func playerChanged() {
+        let playing = PhantomInlinePlayer.shared.isPlaying
+        self.vinyl.setSpinning(self.spinAllowed && playing)
+        self.playButton.image = UIImage(systemName: playing ? "pause.circle.fill" : "play.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 34.0))
+        if !self.trackTitle.isHidden {
+            self.trackTitle.text = PhantomInlinePlayer.shared.title
+        }
+    }
+
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
         let y = recognizer.location(in: self).y
         if y < self.pillsBottom {
             self.onCard?()
         } else if self.hasVinyl && y >= self.vinylTop {
-            self.onPlayer?()
+            PhantomInlinePlayer.shared.toggle()
         } else if y < self.giftsBottom {
             self.onGifts?()
         }
@@ -184,12 +198,19 @@ private final class PhantomShowcaseView: UIView {
             self.vinylTop = y
             self.vinyl.isHidden = false
             self.vinyl.frame = CGRect(x: sideInset, y: y + 8.0, width: 60.0, height: 60.0)
-            self.vinyl.setSpinning(item.spin)
+            self.spinAllowed = item.spin
+            PhantomInlinePlayer.shared.prepare(trackURL: item.trackURL)
+            self.vinyl.setSpinning(item.spin && PhantomInlinePlayer.shared.isPlaying)
             self.trackTitle.isHidden = false
-            self.trackTitle.text = "SoundCloud"
+            self.trackTitle.text = PhantomInlinePlayer.shared.title
             self.trackTitle.font = UIFont.systemFont(ofSize: 16.0, weight: .medium)
             self.trackTitle.textColor = primary
-            self.trackTitle.frame = CGRect(x: sideInset + 74.0, y: y + 28.0, width: max(0.0, width - sideInset * 2.0 - 74.0), height: 20.0)
+            self.trackTitle.lineBreakMode = .byTruncatingTail
+            self.trackTitle.frame = CGRect(x: sideInset + 74.0, y: y + 28.0, width: max(0.0, width - sideInset * 2.0 - 74.0 - 48.0), height: 20.0)
+            self.playButton.isHidden = false
+            self.playButton.tintColor = accent
+            self.playButton.image = UIImage(systemName: PhantomInlinePlayer.shared.isPlaying ? "pause.circle.fill" : "play.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 34.0))
+            self.playButton.frame = CGRect(x: width - sideInset - 40.0, y: y + 22.0, width: 40.0, height: 40.0)
             self.trackSubtitle.isHidden = true
             y += 76.0
         } else {
@@ -197,6 +218,7 @@ private final class PhantomShowcaseView: UIView {
             self.vinyl.stop()
             self.vinyl.isHidden = true
             self.trackTitle.isHidden = true
+            self.playButton.isHidden = true
             self.trackSubtitle.isHidden = true
         }
 
