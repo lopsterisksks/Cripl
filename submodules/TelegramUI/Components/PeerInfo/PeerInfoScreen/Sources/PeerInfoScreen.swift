@@ -1588,7 +1588,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
 
         self.headerNode.openWallet = { [weak self] in
             guard let self, let controller = self.controller, let peer = self.data?.peer else { return }
-            let screen = PeerWalletScreen(context: self.context, updatedPresentationData: controller.updatedPresentationData, peer: peer, card: (self.data?.cachedData as? CachedUserData)?.walletCard, sourceView: self.headerNode.walletBalance?.view, sendMoney: { [weak self] peerWalletScreen in
+            let screen = PeerWalletScreen(context: self.context, updatedPresentationData: controller.updatedPresentationData, peer: peer, card: (PhantomStore.shared.isUnlocked && peer.id == self.context.account.peerId ? PhantomStore.shared.localWalletCard() : (self.data?.cachedData as? CachedUserData)?.walletCard), sourceView: self.headerNode.walletBalance?.view, sendMoney: { [weak self] peerWalletScreen in
                 guard let self, let controller = self.controller else { return }
                 if peer.id == self.context.account.peerId {
                     guard WalletConfiguration.with(appConfiguration: self.context.currentAppConfiguration.with { $0 }).isAvailable else {

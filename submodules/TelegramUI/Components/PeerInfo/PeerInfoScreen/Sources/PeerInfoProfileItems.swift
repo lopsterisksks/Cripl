@@ -138,7 +138,7 @@ func infoItems(
             do {
                 items[.peerInfoTrailing]!.append(PeerInfoScreenPhantomShowcaseItem(
                     id: AnyHashable("phantom_profile_showcase"),
-                    gifts: displayedGifts,
+                    gifts: [],
                     trackURL: hasPhantomTrack ? phantomTrack : "",
                     spin: phantomSpin,
                     starsText: String(PhantomStore.shared.visualStarsBalance),

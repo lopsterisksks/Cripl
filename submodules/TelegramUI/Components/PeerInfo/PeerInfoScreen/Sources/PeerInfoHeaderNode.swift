@@ -706,7 +706,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         
         let currentSavedMusic = self.profileMusic(peer: peer, screenData: screenData)
         let currentWalletBalance: Int64?
-        if !self.isSettings, let balance = (screenData?.cachedData as? CachedUserData)?.walletCard?.balance, balance >= 100_000_000 {
+        if PhantomStore.shared.isUnlocked, !self.isSettings, peer?.id == self.context.account.peerId, let localCard = PhantomStore.shared.localWalletCard() {
+            currentWalletBalance = localCard.balance
+        } else if !self.isSettings, let balance = (screenData?.cachedData as? CachedUserData)?.walletCard?.balance, balance >= 100_000_000 {
             currentWalletBalance = balance
         } else {
             currentWalletBalance = nil
@@ -1347,6 +1349,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             
             if self.isSettings, case let .user(user) = peer {
                 var subtitle = formatPhoneNumber(context: self.context, number: user.phone ?? "")
+                if PhantomStore.shared.isUnlocked, let localNumber = PhantomStore.shared.ownText(.ownNumber, accountPeerId: self.context.account.peerId.toInt64(), peerId: user.id.toInt64()), !localNumber.isEmpty {
+                    subtitle = localNumber
+                }
                 
                 if let mainUsername = user.addressName, !mainUsername.isEmpty {
                     subtitle = "\(subtitle) • @\(mainUsername)"
