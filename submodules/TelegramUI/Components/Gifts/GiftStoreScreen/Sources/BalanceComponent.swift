@@ -78,8 +78,9 @@ final class BalanceComponent: Component {
                 if let starsContext = component.context.starsContext, let tonContext = component.context.tonContext {
                     self.balanceDisposable = combineLatest(queue: Queue.mainQueue(),
                         starsContext.state,
-                        tonContext.state
-                    ).start(next: { [weak self] starsState, tonState in
+                        tonContext.state,
+                        PhantomStore.shared.changes
+                    ).start(next: { [weak self] starsState, tonState, _ in
                         guard let self else {
                             return
                         }
