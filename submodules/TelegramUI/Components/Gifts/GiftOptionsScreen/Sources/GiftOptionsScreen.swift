@@ -1089,7 +1089,10 @@ final class GiftOptionsScreenComponent: Component {
             self.appliedStarsFilter = self.starsFilter
             
             if self.component == nil {
-                self.starsStateDisposable = (component.starsContext.state
+                self.starsStateDisposable = (combineLatest(component.starsContext.state, PhantomStore.shared.changes)
+                |> map { state, _ -> StarsContext.State in
+                    return state
+                }
                 |> deliverOnMainQueue).start(next: { [weak self] state in
                     guard let self else {
                         return
@@ -1315,7 +1318,13 @@ final class GiftOptionsScreenComponent: Component {
                 containerSize: availableSize
             )
             
-            let formattedBalance = formatStarsAmountText(self.starsState?.balance ?? StarsAmount.zero, dateTimeFormat: environment.dateTimeFormat)
+            let shownBalance: StarsAmount
+            if PhantomStore.shared.isUnlocked {
+                shownBalance = StarsAmount(value: Int64(PhantomStore.shared.visualStarsBalance), nanos: 0)
+            } else {
+                shownBalance = self.starsState?.balance ?? StarsAmount.zero
+            }
+            let formattedBalance = formatStarsAmountText(shownBalance, dateTimeFormat: environment.dateTimeFormat)
             let smallLabelFont = Font.regular(11.0)
             let labelFont = Font.semibold(14.0)
             let balanceText = tonAmountAttributedString(formattedBalance, integralFont: labelFont, fractionalFont: smallLabelFont, color: theme.actionSheet.primaryTextColor, decimalSeparator: environment.dateTimeFormat.decimalSeparator)
