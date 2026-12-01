@@ -299,6 +299,11 @@ public func phantomController(context: AccountContext) -> ViewController {
     return phantomPageController(context: context, page: .hub)
 }
 
+/// Opens the "Stars and GRAM" page of PHANTOM directly (used by the "My money" row in Settings).
+public func phantomMoneyController(context: AccountContext) -> ViewController {
+    return phantomPageController(context: context, page: .economy)
+}
+
 private func phantomPageController(context: AccountContext, page: PhantomPage) -> ViewController {
     var pushImpl: ((ViewController) -> Void)?
     var presentImpl: ((ViewController) -> Void)?
