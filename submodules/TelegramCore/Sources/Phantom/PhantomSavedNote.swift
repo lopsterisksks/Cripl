@@ -21,7 +21,7 @@ public func phantomAddSavedPurchaseNote(account: Account, title: String, price: 
         if let gift {
             // A real gift service message (the gift picture and the "owner" look), not a plain text line.
             let owned = gift.withResellAmounts(nil).withOwner(.peerId(peerId))
-            action = .starGiftUnique(gift: .unique(owned), isUpgrade: false, isTransferred: false, savedToProfile: true, canExportDate: nil, transferStars: nil, isRefunded: false, isPrepaidUpgrade: false, peerId: peerId, senderId: peerId, savedId: nil, resaleAmount: nil, canTransferDate: nil, canResaleDate: nil, dropOriginalDetailsStars: nil, assigned: true, fromOffer: false, canCraftAt: nil, isCrafted: false, text: nil, entities: nil, nameHidden: false)
+            action = .starGiftUnique(gift: .unique(owned), isUpgrade: false, isTransferred: false, savedToProfile: true, canExportDate: nil, transferStars: nil, isRefunded: false, isPrepaidUpgrade: false, peerId: peerId, senderId: peerId, savedId: nil, resaleAmount: CurrencyAmount(amount: StarsAmount(value: price, nanos: 0), currency: isTon ? .ton : .stars), canTransferDate: nil, canResaleDate: nil, dropOriginalDetailsStars: nil, assigned: true, fromOffer: false, canCraftAt: nil, isCrafted: false, text: nil, entities: nil, nameHidden: false)
             flags = [.Incoming]
         } else {
             action = .customText(text: text, entities: [], additionalAttributes: nil)
@@ -41,6 +41,21 @@ public func phantomAddOutgoingGiftMessage(account: Account, toPeerId: PeerId, gi
         let timestamp = Int32(account.network.context.globalTime())
         let randomId = Int64.random(in: Int64.min ... Int64.max)
         let action: TelegramMediaActionType = .starGift(gift: .generic(gift), convertStars: nil, text: text, entities: entities, nameHidden: hideName, savedToProfile: false, converted: false, upgraded: false, canUpgrade: false, upgradeStars: nil, isRefunded: false, isPrepaidUpgrade: false, upgradeMessageId: nil, peerId: toPeerId, senderId: account.peerId, savedId: nil, prepaidUpgradeHash: nil, giftMessageId: nil, upgradeSeparate: false, isAuctionAcquired: false, toPeerId: toPeerId, number: nil)
+        let message = StoreMessage(peerId: toPeerId, namespace: Namespaces.Message.Local, customStableId: nil, globallyUniqueId: randomId, groupingKey: nil, threadId: nil, timestamp: timestamp, flags: [], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: account.peerId, text: "", attributes: [], media: [
+            TelegramMediaAction(action: action)
+        ])
+        let _ = transaction.addMessages([message], location: .Random)
+    }
+    |> ignoreValues
+}
+
+/// PHANTOM: an NFT gift "sent" to another person: a real-looking outgoing NFT gift message in the chat with them. Local only.
+public func phantomAddOutgoingUniqueGiftMessage(account: Account, toPeerId: PeerId, gift: StarGift.UniqueGift) -> Signal<Never, NoError> {
+    return account.postbox.transaction { transaction -> Void in
+        let timestamp = Int32(account.network.context.globalTime())
+        let randomId = Int64.random(in: Int64.min ... Int64.max)
+        let given = gift.withResellAmounts(nil).withOwner(.peerId(toPeerId))
+        let action: TelegramMediaActionType = .starGiftUnique(gift: .unique(given), isUpgrade: false, isTransferred: true, savedToProfile: false, canExportDate: nil, transferStars: nil, isRefunded: false, isPrepaidUpgrade: false, peerId: toPeerId, senderId: account.peerId, savedId: nil, resaleAmount: nil, canTransferDate: nil, canResaleDate: nil, dropOriginalDetailsStars: nil, assigned: true, fromOffer: false, canCraftAt: nil, isCrafted: false, text: nil, entities: nil, nameHidden: false)
         let message = StoreMessage(peerId: toPeerId, namespace: Namespaces.Message.Local, customStableId: nil, globallyUniqueId: randomId, groupingKey: nil, threadId: nil, timestamp: timestamp, flags: [], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: account.peerId, text: "", attributes: [], media: [
             TelegramMediaAction(action: action)
         ])

@@ -389,6 +389,28 @@ public final class PhantomStore {
         return PeerEmojiStatus(content: .starGift(id: unique.id, fileId: file.fileId.id, title: unique.title, slug: unique.slug, patternFileId: patternFile.fileId.id, innerColor: innerColor, outerColor: outerColor, patternColor: patternColor, textColor: textColor), expirationDate: nil)
     }
 
+    /// Local resale price of an owned NFT (visual only). nil when not for sale.
+    public func marketGiftResale(slug: String) -> CurrencyAmount? {
+        guard let all = self.defaults.dictionary(forKey: "phantom.market.resale") as? [String: [String: Int64]], let entry = all[slug] else { return nil }
+        if let stars = entry["stars"] {
+            return CurrencyAmount(amount: StarsAmount(value: stars, nanos: 0), currency: .stars)
+        } else if let ton = entry["ton"] {
+            return CurrencyAmount(amount: StarsAmount(value: ton, nanos: 0), currency: .ton)
+        }
+        return nil
+    }
+
+    public func setMarketGiftResale(slug: String, price: CurrencyAmount?) {
+        var all = (self.defaults.dictionary(forKey: "phantom.market.resale") as? [String: [String: Int64]]) ?? [:]
+        if let price {
+            all[slug] = [price.currency == .ton ? "ton" : "stars": price.amount.value]
+        } else {
+            all.removeValue(forKey: slug)
+        }
+        self.defaults.set(all, forKey: "phantom.market.resale")
+        self.bump()
+    }
+
     public func removeMarketGift(slug: String) {
         let list = self.marketGifts.filter { $0.slug != slug }
         if let encoded = try? JSONEncoder().encode(list) { self.defaults.set(encoded, forKey: PhantomStore.marketKey) }
@@ -414,7 +436,7 @@ public final class PhantomStore {
     }
 
     /// Market purchase done inside the app only: takes the price from the local balance and adds the NFT to the local inventory. Returns false when the local balance is too small.
-    public func buyVisualMarketGift(slug: String, price: Int64, isTon: Bool, unique: StarGift.UniqueGift? = nil) -> Bool {
+    public func buyVisualMarketGift(slug: String, price: Int64, isTon: Bool, unique: StarGift.UniqueGift? = nil, addToInventory: Bool = true) -> Bool {
         if isTon {
             let cost = Double(price) / 1_000_000_000.0
             let balance = self.visualTonBalance
@@ -424,9 +446,11 @@ public final class PhantomStore {
             guard price <= Int64(self.visualStarsBalance) else { return false }
             self.addVisualOperation(delta: -Int(price), title: PhantomStore.localized(ru: "Покупка · ", en: "Purchase · ") + (unique.map { "\($0.title) #\($0.number)" } ?? slug))
         }
-        _ = self.addVisualNFTs(slug)
-        if let unique {
-            self.storeMarketGift(unique)
+        if addToInventory {
+            _ = self.addVisualNFTs(slug)
+            if let unique {
+                self.storeMarketGift(unique)
+            }
         }
         return true
     }
