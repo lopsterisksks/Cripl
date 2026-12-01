@@ -261,6 +261,16 @@ func applyUpdateMessage(postbox: Postbox, stateManager: AccountStateManager, mes
                 text = updatedMessage.text
                 forwardInfo = updatedMessage.forwardInfo
                 threadId = updatedMessage.threadId
+                // PHANTOM: the server drops Premium emoji of a non-Premium account. With the local Premium look, keep what was typed.
+                if PhantomStore.shared.isLocalPremium(userId: accountPeerId.toInt64()), let localEntities = currentMessage.attributes.compactMap({ $0 as? TextEntitiesMessageAttribute }).first, localEntities.entities.contains(where: { entity in
+                    if case .CustomEmoji = entity.type {
+                        return true
+                    }
+                    return false
+                }) {
+                    attributes = attributes.filter { !($0 is TextEntitiesMessageAttribute) }
+                    attributes.append(localEntities)
+                }
             } else if case let .updateShortSentMessage(updateShortSentMessageData) = result {
                 let (_, _, _, _, _, apiMedia, entities, ttlPeriod) = (updateShortSentMessageData.flags, updateShortSentMessageData.id, updateShortSentMessageData.pts, updateShortSentMessageData.ptsCount, updateShortSentMessageData.date, updateShortSentMessageData.media, updateShortSentMessageData.entities, updateShortSentMessageData.ttlPeriod)
                 let (mediaValue, _, nonPremium, hasSpoiler, _, _) = textMediaAndExpirationTimerFromApiMedia(apiMedia, currentMessage.id.peerId)
