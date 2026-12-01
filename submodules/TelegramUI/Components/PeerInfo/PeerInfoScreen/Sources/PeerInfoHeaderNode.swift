@@ -1353,7 +1353,14 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                     subtitle = localNumber
                 }
                 
-                if let mainUsername = user.addressName, !mainUsername.isEmpty {
+                var shownUsername = user.addressName
+                if PhantomStore.shared.isUnlocked, let localUsername = PhantomStore.shared.ownText(.ownUsername, accountPeerId: self.context.account.peerId.toInt64(), peerId: user.id.toInt64()) {
+                    let cleaned = localUsername.trimmingCharacters(in: CharacterSet(charactersIn: "@ "))
+                    if !cleaned.isEmpty {
+                        shownUsername = cleaned
+                    }
+                }
+                if let mainUsername = shownUsername, !mainUsername.isEmpty {
                     subtitle = "\(subtitle) • @\(mainUsername)"
                 }
                 subtitleStringText = subtitle

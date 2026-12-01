@@ -1642,8 +1642,13 @@ func peerInfoScreenData(
                 var availablePanes = availablePanes
                 if isMyProfile {
                     availablePanes?.insert(.stories, at: 0)
-                    if availablePanes != nil, profileGiftsContext != nil, let cachedData = peerView.cachedData as? CachedUserData {
-                        if let starGiftsCount = cachedData.starGiftsCount, starGiftsCount > 0 {
+                    if availablePanes != nil, profileGiftsContext != nil {
+                        var hasRealGifts = false
+                        if let cachedData = peerView.cachedData as? CachedUserData, let starGiftsCount = cachedData.starGiftsCount, starGiftsCount > 0 {
+                            hasRealGifts = true
+                        }
+                        let hasLocalGifts = PhantomStore.shared.isUnlocked && !PhantomStore.shared.marketGifts.isEmpty
+                        if hasRealGifts || hasLocalGifts {
                             availablePanes?.insert(.gifts, at: 1)
                         }
                     }

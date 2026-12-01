@@ -154,6 +154,13 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
             interaction.openSettings(.profile)
         }))
         
+        if PhantomStore.shared.isUnlocked {
+            let tonText = String(format: "%.2f GRAM", PhantomStore.shared.visualTonBalance)
+            items[.myProfile]!.append(PeerInfoScreenDisclosureItem(id: 1, label: .text(tonText), text: presentationData.strings.Settings_Money, icon: PresentationResourcesSettings.money, action: {
+                interaction.getController()?.push(phantomMoneyController(context: context))
+            }))
+        }
+        
         if WalletConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 }).isAvailable {
             let balanceText: NSAttributedString
             if let balance = settings.walletBalance, balance > 10_000_000 {
