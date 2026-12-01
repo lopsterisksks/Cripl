@@ -153,6 +153,19 @@ final class StarsTransactionsScreenComponent: Component {
         private var ignoreScrolling: Bool = false
         
         private var stateDisposable: Disposable?
+        private var phantomDisposable: Disposable?
+        
+        /// PHANTOM visual balance (Stars or GRAM, depending on the screen). nil when PHANTOM is locked.
+        private var phantomBalance: StarsAmount? {
+            guard PhantomStore.shared.isUnlocked, let component = self.component else {
+                return nil
+            }
+            if component.starsContext.ton {
+                return StarsAmount(value: Int64((PhantomStore.shared.visualTonBalance * 1_000_000_000.0).rounded()), nanos: 0)
+            } else {
+                return StarsAmount(value: Int64(PhantomStore.shared.visualStarsBalance), nanos: 0)
+            }
+        }
         private var starsState: StarsContext.State?
         
         private var revenueStateDisposable: Disposable?
@@ -222,6 +235,7 @@ final class StarsTransactionsScreenComponent: Component {
         
         deinit {
             self.stateDisposable?.dispose()
+            self.phantomDisposable?.dispose()
             self.revenueStateDisposable?.dispose()
             self.subscriptionsStateDisposable?.dispose()
         }
@@ -383,14 +397,27 @@ final class StarsTransactionsScreenComponent: Component {
             
             var balanceUpdated = false
             if let starsState = self.starsState {
-                if let previousBalance = self.previousBalance, starsState.balance != previousBalance {
+                let currentBalance = self.phantomBalance ?? starsState.balance
+                if let previousBalance = self.previousBalance, currentBalance != previousBalance {
                     balanceUpdated = true
                 }
-                self.previousBalance = starsState.balance
+                self.previousBalance = currentBalance
             }
             
             let environment = environment[ViewControllerComponentContainer.Environment.self].value
             let presentationData = component.context.sharedContext.currentPresentationData.with { $0 }
+            
+            if self.phantomDisposable == nil {
+                self.phantomDisposable = (PhantomStore.shared.changes
+                |> deliverOnMainQueue).start(next: { [weak self] _ in
+                    guard let self else {
+                        return
+                    }
+                    if !self.isUpdating {
+                        self.state?.updated()
+                    }
+                })
+            }
             
             if self.stateDisposable == nil {
                 self.stateDisposable = (component.starsContext.state
@@ -608,9 +635,9 @@ final class StarsTransactionsScreenComponent: Component {
             
             let formattedBalance: String
             if component.starsContext.ton {
-                formattedBalance = formatTonAmountText(self.starsState?.balance.value ?? 0, dateTimeFormat: environment.dateTimeFormat)
+                formattedBalance = formatTonAmountText(self.phantomBalance?.value ?? self.starsState?.balance.value ?? 0, dateTimeFormat: environment.dateTimeFormat)
             } else {
-                formattedBalance = formatStarsAmountText(self.starsState?.balance ?? StarsAmount.zero, dateTimeFormat: environment.dateTimeFormat)
+                formattedBalance = formatStarsAmountText(self.phantomBalance ?? self.starsState?.balance ?? StarsAmount.zero, dateTimeFormat: environment.dateTimeFormat)
             }
             let smallLabelFont = Font.regular(11.0)
             let labelFont = Font.semibold(14.0)
@@ -809,7 +836,7 @@ final class StarsTransactionsScreenComponent: Component {
                             theme: environment.theme,
                             strings: environment.strings,
                             dateTimeFormat: environment.dateTimeFormat,
-                            count: self.starsState?.balance ?? StarsAmount.zero,
+                            count: self.phantomBalance ?? self.starsState?.balance ?? StarsAmount.zero,
                             currency: component.starsContext.ton ? .ton : .stars,
                             rate: nil,
                             actionTitle: component.starsContext.ton ? environment.strings.Ton_WithdrawViaFragment : (withdrawAvailable ? environment.strings.Stars_Intro_BuyShort : environment.strings.Stars_Intro_Buy),

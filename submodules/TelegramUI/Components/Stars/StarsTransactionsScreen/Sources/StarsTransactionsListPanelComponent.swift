@@ -483,8 +483,13 @@ final class StarsTransactionsListPanelComponent: Component {
                             itemSubtitle = nil
                         }
                     case .unsupported:
-                        itemTitle = environment.strings.Stars_Intro_Transaction_Unsupported_Title
-                        itemSubtitle = nil
+                        if item.flags.contains(.isLocal), let localTitle = item.title {
+                            itemTitle = localTitle
+                            itemSubtitle = nil
+                        } else {
+                            itemTitle = environment.strings.Stars_Intro_Transaction_Unsupported_Title
+                            itemSubtitle = nil
+                        }
                     }
                     
                     let itemLabel: NSAttributedString
