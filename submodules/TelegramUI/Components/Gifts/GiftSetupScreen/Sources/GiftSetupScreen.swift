@@ -552,7 +552,22 @@ private final class GiftSetupScreenComponent: Component {
                 
                 let completion = component.completion
                 
-                let signal = BotCheckoutController.InputData.fetch(context: component.context, source: source)
+                var phantomLocalSend = false
+                if PhantomStore.shared.isUnlocked, case .starGift = component.subject, peerId.namespace == Namespaces.Peer.CloudUser {
+                    phantomLocalSend = true
+                }
+                let signal: Signal<SendBotPaymentResult, SendBotPaymentFormError>
+                if phantomLocalSend, case let .starGift(starGift, _) = component.subject {
+                    // PHANTOM: the gift is paid from the local balance and shown in the chat. Nothing goes to Telegram.
+                    if Int64(PhantomStore.shared.visualStarsBalance) < finalPrice {
+                        signal = .fail(.generic)
+                    } else {
+                        PhantomStore.shared.addVisualOperation(delta: -Int(finalPrice), title: "Подарок · \(starGift.title)")
+                        let _ = phantomAddOutgoingGiftMessage(account: component.context.account, toPeerId: peerId, gift: starGift, text: textInputText.string.isEmpty ? nil : textInputText.string, entities: textInputText.string.isEmpty ? nil : entities, hideName: self.hideName).startStandalone()
+                        signal = .single(.done(receiptMessageId: nil, subscriptionPeerId: nil, uniqueStarGift: nil)) |> deliverOnMainQueue
+                    }
+                } else {
+                    signal = BotCheckoutController.InputData.fetch(context: component.context, source: source)
                 |> `catch` { error -> Signal<BotCheckoutController.InputData, SendBotPaymentFormError> in
                     switch error {
                     case .disallowedStarGifts:
@@ -567,6 +582,7 @@ private final class GiftSetupScreenComponent: Component {
                     return component.context.engine.payments.sendStarsPaymentForm(formId: inputData.form.id, source: source)
                 }
                 |> deliverOnMainQueue
+                }
                                 
                 let _ = signal.start(next: { [weak self] result in
                     guard let self, let controller = self.environment?.controller(), let navigationController = controller.navigationController as? NavigationController else {
@@ -700,7 +716,7 @@ private final class GiftSetupScreenComponent: Component {
                 })
             }
             
-            if starsState.balance < StarsAmount(value: finalPrice, nanos: 0) {
+            if !PhantomStore.shared.isUnlocked && starsState.balance < StarsAmount(value: finalPrice, nanos: 0) {
                 let _ = (self.optionsPromise.get()
                 |> filter { $0 != nil }
                 |> take(1)
