@@ -6936,14 +6936,15 @@ private final class ChatListLocationContext {
         let peerStatus: Signal<NetworkStatusTitle.Status?, NoError>
         switch self.location {
         case .chatList(.root):
-            peerStatus = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
-            |> map { peer -> NetworkStatusTitle.Status? in
+            peerStatus = combineLatest(queue: Queue.mainQueue(), context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)), PhantomStore.shared.changes)
+            |> map { peer, _ -> NetworkStatusTitle.Status? in
                 guard case let .user(user) = peer else {
                     return nil
                 }
-                if let emojiStatus = user.emojiStatus {
+                let enginePeer = EnginePeer.user(user)
+                if let emojiStatus = enginePeer.emojiStatus {
                     return .emoji(emojiStatus)
-                } else if user.isPremium {
+                } else if enginePeer.isPremium {
                     return .premium
                 } else {
                     return nil
