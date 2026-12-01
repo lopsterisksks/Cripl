@@ -27,7 +27,7 @@ public func buyStarGiftImpl(
     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
                     
     let action: (CurrencyAmount.Currency, GiftMessageScreen.Result, @escaping () -> Void) -> Void = { currency, message, beforeCompletion in
-        guard let resellAmount = uniqueGift.resellAmounts?.first(where: { $0.currency == currency }) else {
+        guard let resellAmount = uniqueGift.resellAmounts?.first(where: { $0.currency == currency }) ?? (PhantomStore.shared.isUnlocked ? uniqueGift.resellAmounts?.first : nil) else {
             guard let controller = getController() else {
                 return
             }
@@ -52,10 +52,15 @@ public func buyStarGiftImpl(
         }
         
         if PhantomStore.shared.isUnlocked {
-            let bought = PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: finalPrice.amount.value, isTon: finalPrice.currency == .ton, unique: uniqueGift)
+            let isForSelf = recipientPeerId == context.account.peerId
+            let bought = PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: finalPrice.amount.value, isTon: finalPrice.currency == .ton, unique: uniqueGift, addToInventory: isForSelf)
             beforeCompletion()
             if bought {
-                let _ = phantomAddSavedPurchaseNote(account: context.account, title: "\(uniqueGift.title) #\(uniqueGift.number)", price: finalPrice.amount.value, isTon: finalPrice.currency == .ton, gift: uniqueGift).start()
+                if isForSelf {
+                    let _ = phantomAddSavedPurchaseNote(account: context.account, title: "\(uniqueGift.title) #\(uniqueGift.number)", price: finalPrice.amount.value, isTon: finalPrice.currency == .ton, gift: uniqueGift).start()
+                } else {
+                    let _ = phantomAddOutgoingUniqueGiftMessage(account: context.account, toPeerId: recipientPeerId, gift: uniqueGift).start()
+                }
                 completion()
             } else if let controller = getController() {
                 controller.present(textAlertController(context: context, title: nil, text: "Недостаточно средств", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})], parseMarkdown: true), in: .window(.root))

@@ -2494,7 +2494,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 let alertController = textAlertController(
                     context: context,
                     title: nil,
-                    text: presentationData.strings.Gift_Buy_ErrorUnknown,
+                    text: PhantomStore.shared.isUnlocked ? presentationData.strings.Gift_Buy_ErrorUnknown : "PHANTOM сейчас не активен (доступ не подтверждён). Откройте PHANTOM → Доступ и попробуйте снова.",
                     actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})],
                     parseMarkdown: true
                 )
