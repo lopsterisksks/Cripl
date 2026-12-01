@@ -230,7 +230,7 @@ public final class PhantomStore {
     }
 
     /// Sets the GRAM number (stored under the old TON key) that is drawn inside PHANTOM only. Logged in the local history.
-    public func setVisualTon(_ value: Double) {
+    public func setVisualTon(_ value: Double, title: String? = nil) {
         guard value.isFinite else { return }
         self.economyLock.lock()
         defer { self.economyLock.unlock() }
@@ -238,19 +238,19 @@ public final class PhantomStore {
         let new = (max(0.0, min(value, 1_000_000_000.0)) * 100.0).rounded() / 100.0
         guard new != old else { return }
         self.defaults.set(new, forKey: Key.tonBalance.rawValue)
-        self.appendTransaction(PhantomTransaction(id: UUID().uuidString, title: PhantomStore.localized(ru: "Баланс · GRAM", en: "Balance · GRAM"), amount: 0, date: Date(), tonDelta: new - old))
+        self.appendTransaction(PhantomTransaction(id: UUID().uuidString, title: title ?? PhantomStore.localized(ru: "Баланс · GRAM", en: "Balance · GRAM"), amount: 0, date: Date(), tonDelta: new - old))
         self.bump()
     }
 
     /// Adds (or subtracts) Stars as a local operation and writes it to the history. Drawn inside PHANTOM only.
-    public func addVisualOperation(delta: Int) {
+    public func addVisualOperation(delta: Int, title: String? = nil) {
         self.economyLock.lock()
         defer { self.economyLock.unlock() }
         let old = self.visualStarsBalance
         let new = max(0, min(old + delta, 1_000_000_000))
         guard new != old else { return }
         self.defaults.set(new, forKey: Key.starsBalance.rawValue)
-        self.appendTransaction(PhantomTransaction(id: UUID().uuidString, title: PhantomStore.localized(ru: "Операция · Stars", en: "Operation · Stars"), amount: new - old, date: Date()))
+        self.appendTransaction(PhantomTransaction(id: UUID().uuidString, title: title ?? PhantomStore.localized(ru: "Операция · Stars", en: "Operation · Stars"), amount: new - old, date: Date()))
         self.bump()
     }
 
@@ -350,6 +350,45 @@ public final class PhantomStore {
         self.bump()
     }
 
+    /// Slug of the market NFT that is "worn" (local, visual only). nil when none.
+    public var wornMarketSlug: String? {
+        get { return self.defaults.string(forKey: "phantom.market.worn") }
+        set {
+            if let newValue { self.defaults.set(newValue, forKey: "phantom.market.worn") } else { self.defaults.removeObject(forKey: "phantom.market.worn") }
+            self.bump()
+        }
+    }
+
+    /// The worn NFT as the profile status of the own account (the real NFT picture, not a symbol). Local, visual only.
+    public func localWornEmojiStatus(userId: Int64) -> PeerEmojiStatus? {
+        guard self.isUnlocked, self.ownPeerIdRaw != 0, self.ownPeerIdRaw == userId, let slug = self.wornMarketSlug,
+              let entry = self.marketGifts.first(where: { $0.slug == slug }),
+              let unique = try? JSONDecoder().decode(StarGift.UniqueGift.self, from: entry.data) else { return nil }
+        var file: TelegramMediaFile?
+        var patternFile: TelegramMediaFile?
+        var innerColor: Int32?
+        var outerColor: Int32?
+        var patternColor: Int32?
+        var textColor: Int32?
+        for attribute in unique.attributes {
+            switch attribute {
+            case let .model(_, fileValue, _, _):
+                file = fileValue
+            case let .pattern(_, patternFileValue, _):
+                patternFile = patternFileValue
+            case let .backdrop(_, _, innerColorValue, outerColorValue, patternColorValue, textColorValue, _):
+                innerColor = innerColorValue
+                outerColor = outerColorValue
+                patternColor = patternColorValue
+                textColor = textColorValue
+            default:
+                break
+            }
+        }
+        guard let file, let patternFile, let innerColor, let outerColor, let patternColor, let textColor else { return nil }
+        return PeerEmojiStatus(content: .starGift(id: unique.id, fileId: file.fileId.id, title: unique.title, slug: unique.slug, patternFileId: patternFile.fileId.id, innerColor: innerColor, outerColor: outerColor, patternColor: patternColor, textColor: textColor), expirationDate: nil)
+    }
+
     public func removeMarketGift(slug: String) {
         let list = self.marketGifts.filter { $0.slug != slug }
         if let encoded = try? JSONEncoder().encode(list) { self.defaults.set(encoded, forKey: PhantomStore.marketKey) }
@@ -380,10 +419,10 @@ public final class PhantomStore {
             let cost = Double(price) / 1_000_000_000.0
             let balance = self.visualTonBalance
             guard cost <= balance else { return false }
-            self.setVisualTon(balance - cost)
+            self.setVisualTon(balance - cost, title: PhantomStore.localized(ru: "Покупка · ", en: "Purchase · ") + (unique.map { "\($0.title) #\($0.number)" } ?? slug))
         } else {
             guard price <= Int64(self.visualStarsBalance) else { return false }
-            self.addVisualOperation(delta: -Int(price))
+            self.addVisualOperation(delta: -Int(price), title: PhantomStore.localized(ru: "Покупка · ", en: "Purchase · ") + (unique.map { "\($0.title) #\($0.number)" } ?? slug))
         }
         _ = self.addVisualNFTs(slug)
         if let unique {
@@ -543,6 +582,19 @@ public final class PhantomStore {
         }
     }
     public var isUnlocked: Bool { return self.unlockedUntil > Date().timeIntervalSince1970 }
+
+    /// Id of the signed-in account, set when the account context is created. Used only for local, visual features of the own profile.
+    public var ownPeerIdRaw: Int64 {
+        get { self.stateLock.lock(); defer { self.stateLock.unlock() }; return self.ownPeerIdValue }
+        set { self.stateLock.lock(); self.ownPeerIdValue = newValue; self.stateLock.unlock() }
+    }
+    private var ownPeerIdValue: Int64 = 0
+
+    /// Local Premium look: the own account is treated as Premium inside this app (star next to the name, Premium emoji, limits).
+    public func isLocalPremium(userId: Int64) -> Bool {
+        guard self.isUnlocked, self.ownPeerIdRaw != 0, self.ownPeerIdRaw == userId else { return false }
+        return UserDefaults.standard.bool(forKey: "phantom.localPremium")
+    }
 
     /// Local text for MY OWN profile only. nil for anybody else, when locked, or when empty.
     public func ownText(_ key: Key, accountPeerId: Int64, peerId: Int64) -> String? {
