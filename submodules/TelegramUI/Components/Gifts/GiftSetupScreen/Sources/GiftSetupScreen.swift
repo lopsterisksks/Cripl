@@ -562,7 +562,7 @@ private final class GiftSetupScreenComponent: Component {
                     if Int64(PhantomStore.shared.visualStarsBalance) < finalPrice {
                         signal = .fail(.generic)
                     } else {
-                        PhantomStore.shared.addVisualOperation(delta: -Int(finalPrice), title: "Подарок · \(starGift.title)")
+                        PhantomStore.shared.addVisualOperation(delta: -Int(finalPrice), title: "Подарок · \(starGift.title ?? "Gift")")
                         let _ = phantomAddOutgoingGiftMessage(account: component.context.account, toPeerId: peerId, gift: starGift, text: textInputText.string.isEmpty ? nil : textInputText.string, entities: textInputText.string.isEmpty ? nil : entities, hideName: self.hideName).startStandalone()
                         signal = .single(.done(receiptMessageId: nil, subscriptionPeerId: nil, uniqueStarGift: nil)) |> deliverOnMainQueue
                     }
