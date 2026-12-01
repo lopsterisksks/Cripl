@@ -1592,7 +1592,9 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 guard let self, let controller = self.controller else { return }
                 if peer.id == self.context.account.peerId {
                     guard WalletConfiguration.with(appConfiguration: self.context.currentAppConfiguration.with { $0 }).isAvailable else {
-                        self.openSettings(section: .wallet)
+                        if !PhantomStore.shared.isUnlocked {
+                            self.openSettings(section: .wallet)
+                        }
                         return
                     }
                     peerWalletScreen.openScreen(self.context.sharedContext.makeWalletScreen(context: self.context))
