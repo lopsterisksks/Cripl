@@ -106,34 +106,8 @@ private final class PhantomShowcaseView: UIView {
             view.removeFromSuperview()
         }
         self.pillViews.removeAll()
-        // Balance plaques (Stars, TON) and the card plaque. Local and visual only; tapping opens the GRAM card.
-        y += 12.0
-        var px = sideInset
-        for (text, color) in [("⭐ " + item.starsText, UIColor(red: 1.0, green: 0.72, blue: 0.1, alpha: 1.0)), ("💎 " + item.tonText, UIColor(red: 0.0, green: 0.6, blue: 0.95, alpha: 1.0)), ("💳 " + (Locale.preferredLanguages.first?.hasPrefix("ru") ?? false ? "Карточка" : "Card"), accent)] {
-            let label = UILabel()
-            label.text = text
-            label.font = UIFont.systemFont(ofSize: 14.0, weight: .semibold)
-            label.textColor = color
-            label.textAlignment = .center
-            label.sizeToFit()
-            let w = min(label.bounds.width + 20.0, max(60.0, width - sideInset - px))
-            let pill = UIView(frame: CGRect(x: px, y: y, width: w, height: 30.0))
-            pill.backgroundColor = color.withAlphaComponent(0.15)
-            pill.layer.cornerRadius = 15.0
-            label.frame = CGRect(x: 0.0, y: 0.0, width: w, height: 30.0)
-            label.lineBreakMode = .byTruncatingTail
-            pill.addSubview(label)
-            self.addSubview(pill)
-            self.pillViews.append(pill)
-            px += w + 8.0
-        }
-        y += 30.0 + 10.0
         self.cardPreview?.removeFromSuperview()
-        let preview = phantomCardPreviewView(width: max(0.0, width - sideInset * 2.0))
-        preview.frame.origin = CGPoint(x: sideInset, y: y)
-        self.addSubview(preview)
-        self.cardPreview = preview
-        y += preview.frame.height + 6.0
+        self.cardPreview = nil
         self.pillsBottom = y
 
         for view in self.tileViews {
