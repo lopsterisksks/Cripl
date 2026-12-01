@@ -3187,7 +3187,7 @@ public final class ProfileGiftsContext {
         var local: [ProfileGiftsContext.State.StarGift] = []
         for entry in stored {
             guard let unique = try? JSONDecoder().decode(StarGift.UniqueGift.self, from: entry.data) else { continue }
-            var ownedUnique = unique.withResellAmounts(nil)
+            var ownedUnique = unique.withResellAmounts(PhantomStore.shared.marketGiftResale(slug: entry.slug).flatMap { [$0] })
             if PhantomStore.shared.ownPeerIdRaw != 0 {
                 ownedUnique = ownedUnique.withOwner(.peerId(EnginePeer.Id(PhantomStore.shared.ownPeerIdRaw)))
             }
@@ -4286,6 +4286,10 @@ func _internal_toggleStarGiftsNotifications(account: Account, peerId: EnginePeer
 }
 
 func _internal_updateStarGiftResalePrice(account: Account, reference: StarGiftReference, price: CurrencyAmount?) -> Signal<Never, UpdateStarGiftPriceError> {
+    if case let .slug(slug) = reference, PhantomStore.shared.isUnlocked, PhantomStore.shared.marketGifts.contains(where: { $0.slug == slug }) {
+        PhantomStore.shared.setMarketGiftResale(slug: slug, price: price)
+        return .complete()
+    }
     return account.postbox.transaction { transaction in
         return reference.apiStarGiftReference(transaction: transaction)
     }
