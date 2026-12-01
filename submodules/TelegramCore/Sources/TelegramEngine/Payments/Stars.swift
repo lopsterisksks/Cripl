@@ -1368,12 +1368,73 @@ public final class StarsTransactionsContext {
         return Signal { subscriber in
             let disposable = MetaDisposable()
             self.impl.with { impl in
-                disposable.set(impl.state.start(next: { value in
-                    subscriber.putNext(value)
+                disposable.set(combineLatest(queue: Queue.mainQueue(), impl.state, PhantomStore.shared.changes).start(next: { value, _ in
+                    subscriber.putNext(self.withPhantomTransactions(value))
                 }))
             }
             return disposable
         }
+    }
+    
+    private let phantomTon: Bool?
+    private let phantomMode: StarsTransactionsContext.Mode
+    
+    /// PHANTOM: puts the local operations (purchases, gifts, balance changes) into the real history of the own account.
+    private func withPhantomTransactions(_ state: StarsTransactionsContext.State) -> StarsTransactionsContext.State {
+        guard let ton = self.phantomTon, PhantomStore.shared.isUnlocked else {
+            return state
+        }
+        var local: [StarsContext.State.Transaction] = []
+        for entry in PhantomStore.shared.visualTransactions {
+            let isTon = entry.tonDelta != nil
+            guard isTon == ton else {
+                continue
+            }
+            let delta: Double = isTon ? (entry.tonDelta ?? 0.0) : Double(entry.amount)
+            if delta == 0.0 {
+                continue
+            }
+            switch self.phantomMode {
+            case .all:
+                break
+            case .incoming:
+                if delta < 0.0 { continue }
+            case .outgoing:
+                if delta > 0.0 { continue }
+            }
+            let value: Int64 = isTon ? Int64((delta * 1_000_000_000.0).rounded()) : Int64(delta)
+            local.append(StarsContext.State.Transaction(
+                flags: [.isLocal],
+                id: entry.id,
+                count: CurrencyAmount(amount: StarsAmount(value: value, nanos: 0), currency: isTon ? .ton : .stars),
+                date: Int32(entry.date.timeIntervalSince1970),
+                peer: .unsupported,
+                title: entry.title,
+                description: nil,
+                photo: nil,
+                transactionDate: nil,
+                transactionUrl: nil,
+                paidMessageId: nil,
+                giveawayMessageId: nil,
+                media: [],
+                subscriptionPeriod: nil,
+                starGift: nil,
+                floodskipNumber: nil,
+                starrefCommissionPermille: nil,
+                starrefPeerId: nil,
+                starrefAmount: nil,
+                paidMessageCount: nil,
+                premiumGiftMonths: nil,
+                adsProceedsFromDate: nil,
+                adsProceedsToDate: nil
+            ))
+        }
+        if local.isEmpty {
+            return state
+        }
+        var result = state
+        result.transactions = (local + state.transactions).sorted { $0.date > $1.date }
+        return result
     }
     
     public var currentState: StarsTransactionsContext.State? {
@@ -1397,6 +1458,12 @@ public final class StarsTransactionsContext {
     }
     
     init(account: Account, subject: Subject, mode: Mode) {
+        var phantomTon: Bool?
+        if case let .starsContext(starsContext) = subject {
+            phantomTon = starsContext.ton
+        }
+        self.phantomTon = phantomTon
+        self.phantomMode = mode
         self.impl = QueueLocalObject(queue: Queue.mainQueue(), generate: {
             return StarsTransactionsContextImpl(account: account, subject: subject, mode: mode)
         })

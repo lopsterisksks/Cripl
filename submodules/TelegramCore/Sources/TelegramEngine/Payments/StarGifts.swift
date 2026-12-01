@@ -1043,6 +1043,32 @@ public enum StarGift: Equatable, Codable, PostboxCoding {
             )
         }
         
+        public func withOwner(_ owner: Owner?) -> UniqueGift {
+            return UniqueGift(
+                id: self.id,
+                giftId: self.giftId,
+                title: self.title,
+                number: self.number,
+                slug: self.slug,
+                owner: owner,
+                attributes: self.attributes,
+                availability: self.availability,
+                giftAddress: self.giftAddress,
+                resellAmounts: self.resellAmounts,
+                resellForTonOnly: self.resellForTonOnly,
+                releasedBy: self.releasedBy,
+                valueAmount: self.valueAmount,
+                valueCurrency: self.valueCurrency,
+                valueUsdAmount: self.valueUsdAmount,
+                flags: self.flags,
+                themePeerId: self.themePeerId,
+                peerColor: self.peerColor,
+                hostPeerId: self.hostPeerId,
+                minOfferStars: self.minOfferStars,
+                craftChancePermille: self.craftChancePermille
+            )
+        }
+        
         public func withResellForTonOnly(_ resellForTonOnly: Bool) -> UniqueGift {
             return UniqueGift(
                 id: self.id,
@@ -3142,7 +3168,7 @@ public final class ProfileGiftsContext {
             let disposable = MetaDisposable()
             
             self.impl.with { impl in
-                disposable.set(impl.state.start(next: { value in
+                disposable.set(combineLatest(queue: self.queue, impl.state, PhantomStore.shared.changes).start(next: { value, _ in
                     subscriber.putNext(self.withPhantomGifts(value))
                 }))
             }
@@ -3161,9 +3187,13 @@ public final class ProfileGiftsContext {
         var local: [ProfileGiftsContext.State.StarGift] = []
         for entry in stored {
             guard let unique = try? JSONDecoder().decode(StarGift.UniqueGift.self, from: entry.data) else { continue }
+            var ownedUnique = unique.withResellAmounts(nil)
+            if PhantomStore.shared.ownPeerIdRaw != 0 {
+                ownedUnique = ownedUnique.withOwner(.peerId(EnginePeer.Id(PhantomStore.shared.ownPeerIdRaw)))
+            }
             local.append(ProfileGiftsContext.State.StarGift(
-                gift: .unique(unique),
-                reference: nil,
+                gift: .unique(ownedUnique),
+                reference: .slug(slug: entry.slug),
                 fromPeer: nil,
                 date: entry.date,
                 text: nil,
@@ -3236,6 +3266,10 @@ public final class ProfileGiftsContext {
     }
     
     public func updateStarGiftPinnedToTop(reference: StarGiftReference, pinnedToTop: Bool) {
+        if case let .slug(slug) = reference, self.phantomIsOwn, PhantomStore.shared.isUnlocked, PhantomStore.shared.marketGifts.contains(where: { $0.slug == slug }) {
+            PhantomStore.shared.setMarketGiftPinned(slug: slug, pinned: pinnedToTop)
+            return
+        }
         self.impl.with { impl in
             impl.updateStarGiftPinnedToTop(reference: reference, pinnedToTop: pinnedToTop)
         }
