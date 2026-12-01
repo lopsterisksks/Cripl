@@ -1090,7 +1090,7 @@ final class GiftOptionsScreenComponent: Component {
             
             if self.component == nil {
                 self.starsStateDisposable = (combineLatest(component.starsContext.state, PhantomStore.shared.changes)
-                |> map { state, _ -> StarsContext.State in
+                |> map { state, _ -> StarsContext.State? in
                     return state
                 }
                 |> deliverOnMainQueue).start(next: { [weak self] state in
