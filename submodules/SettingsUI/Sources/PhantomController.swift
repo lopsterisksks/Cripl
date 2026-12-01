@@ -242,7 +242,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.header(50, PhantomStrings.economyPage))
         e.append(.row(PhantomRow.starsBalance, PhantomStrings.starsTitle, "\(s.visualStarsBalance)", "brand:stars", 2))
         e.append(.row(PhantomRow.tonBalance, PhantomStrings.tonTitle, String(format: "%.2f GRAM", s.visualTonBalance), "brand:ton", 3))
-        e.append(.row(PhantomRow.openCard, PhantomStrings.cardTitle, "", "creditcard.fill", 5))
         e.append(.row(PhantomRow.addOperation, PhantomStrings.addOperation, "", "plus.circle.fill", 4))
         e.append(.row(PhantomRow.historyStars, PhantomStrings.starsOperations, "", "brand:stars", 1))
         e.append(.row(PhantomRow.historyTon, PhantomStrings.tonOperations, "", "brand:ton", 2))
@@ -253,12 +252,6 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         let owned = s.visualGifts
         e.append(.footer(61, "\(owned.count) · \(PhantomStrings.inventory)"))
         e.append(.row(PhantomRow.addNFT, PhantomStrings.addNFT, "", "link.badge.plus", 1))
-        e.append(.row(PhantomRow.myGifts, PhantomStrings.myGiftsTitle, "\(owned.count)", "shippingbox.fill", 4))
-        e.append(.row(PhantomRow.sendNFT, "Отправить NFT", "", "paperplane.fill", 2))
-        for (index, gift) in owned.enumerated() {
-            e.append(.row(PhantomRow.manageGiftBase + Int32(index * 2), "\(PhantomStrings.wear) · \(gift.title)", gift.isWorn ? PhantomStrings.worn : PhantomStrings.notWorn, "brand:gift:\(gift.rarity):\(gift.symbol)", index))
-            e.append(.row(PhantomRow.manageGiftBase + Int32(index * 2 + 1), "\(PhantomStrings.pin) · \(gift.title)", gift.isPinned ? PhantomStrings.pinned : PhantomStrings.notPinned, "pin.fill", index))
-        }
     case .myGifts:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(90, PhantomStrings.myGiftsTitle))
