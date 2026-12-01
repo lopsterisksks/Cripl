@@ -55,7 +55,7 @@ public func buyStarGiftImpl(
             let bought = PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: finalPrice.amount.value, isTon: finalPrice.currency == .ton, unique: uniqueGift)
             beforeCompletion()
             if bought {
-                let _ = phantomAddSavedPurchaseNote(account: context.account, title: "\(uniqueGift.title) #\(uniqueGift.number)", price: finalPrice.amount.value, isTon: finalPrice.currency == .ton).start()
+                let _ = phantomAddSavedPurchaseNote(account: context.account, title: "\(uniqueGift.title) #\(uniqueGift.number)", price: finalPrice.amount.value, isTon: finalPrice.currency == .ton, gift: uniqueGift).start()
                 completion()
             } else if let controller = getController() {
                 controller.present(textAlertController(context: context, title: nil, text: "Недостаточно средств", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})], parseMarkdown: true), in: .window(.root))
@@ -161,7 +161,7 @@ public func buyStarGiftImpl(
             })
         }
         
-        if finalPrice.currency == .stars, let starsContext = context.starsContext, let starsState = context.starsContext?.currentState, starsState.balance < finalPrice.amount {
+        if !PhantomStore.shared.isUnlocked, finalPrice.currency == .stars, let starsContext = context.starsContext, let starsState = context.starsContext?.currentState, starsState.balance < finalPrice.amount {
             let _ = (starsTopUpOptions
              |> filter { $0 != nil }
              |> take(1)
@@ -216,7 +216,7 @@ public func buyStarGiftImpl(
                 )
                 controller.push(purchaseController)
             })
-        } else if finalPrice.currency == .ton, let tonState = context.tonContext?.currentState, tonState.balance < finalPrice.amount {
+        } else if !PhantomStore.shared.isUnlocked, finalPrice.currency == .ton, let tonState = context.tonContext?.currentState, tonState.balance < finalPrice.amount {
             guard let controller = getController() else {
                 return
             }

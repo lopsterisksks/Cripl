@@ -2338,7 +2338,9 @@ private final class GiftViewSheetContent: CombinedComponent {
             self.inWearPreview = false
             self.updated(transition: .spring(duration: 0.4))
             
-            if let arguments = self.subject.arguments, let peerId = arguments.peerId, peerId.namespace == Namespaces.Peer.CloudChannel {
+            if PhantomStore.shared.isUnlocked, PhantomStore.shared.marketGifts.contains(where: { $0.slug == uniqueGift.slug }) {
+                PhantomStore.shared.wornMarketSlug = uniqueGift.slug
+            } else if let arguments = self.subject.arguments, let peerId = arguments.peerId, peerId.namespace == Namespaces.Peer.CloudChannel {
                 let _ = self.context.engine.peers.updatePeerStarGiftStatus(peerId: peerId, starGift: uniqueGift, expirationDate: nil).startStandalone()
             } else {
                 let _ = self.context.engine.accountData.setStarGiftStatus(starGift: uniqueGift, expirationDate: nil).startStandalone()
@@ -2352,7 +2354,9 @@ private final class GiftViewSheetContent: CombinedComponent {
             self.pendingWear = false
             self.updated(transition: .spring(duration: 0.4))
             
-            if let arguments = self.subject.arguments, let peerId = arguments.peerId, peerId.namespace == Namespaces.Peer.CloudChannel {
+            if PhantomStore.shared.isUnlocked, PhantomStore.shared.wornMarketSlug != nil {
+                PhantomStore.shared.wornMarketSlug = nil
+            } else if let arguments = self.subject.arguments, let peerId = arguments.peerId, peerId.namespace == Namespaces.Peer.CloudChannel {
                 let _ = self.context.engine.peers.updatePeerEmojiStatus(peerId: peerId, fileId: nil, expirationDate: nil).startStandalone()
             } else {
                 let _ = self.context.engine.accountData.setEmojiStatus(file: nil, expirationDate: nil).startStandalone()
@@ -2463,7 +2467,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             
             if PhantomStore.shared.isUnlocked {
                 if let price = acceptedPrice ?? uniqueGift.resellAmounts?.first, PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: price.amount.value, isTon: price.currency == .ton, unique: uniqueGift) {
-                    let _ = phantomAddSavedPurchaseNote(account: context.account, title: giftTitle, price: price.amount.value, isTon: price.currency == .ton).start()
+                    let _ = phantomAddSavedPurchaseNote(account: context.account, title: giftTitle, price: price.amount.value, isTon: price.currency == .ton, gift: uniqueGift).start()
                     controller.dismiss()
                 } else {
                     controller.present(textAlertController(context: context, title: nil, text: "Недостаточно средств", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})], parseMarkdown: true), in: .window(.root))
@@ -4628,6 +4632,9 @@ private final class GiftViewSheetContent: CombinedComponent {
                 var tableItems: [TableComponent.Item] = []
                 
                 var isWearing = state.pendingWear
+                if !isWearing, !state.pendingTakeOff, PhantomStore.shared.isUnlocked, let uniqueGift, PhantomStore.shared.wornMarketSlug == uniqueGift.slug {
+                    isWearing = true
+                }
                 if !isWearing, !state.pendingTakeOff, isChannelGift, let uniqueGift, let emojiStatus = state.peerMap[wearOwnerPeerId]?.emojiStatus, case let .starGift(id, _, _, _, _, _, _, _, _) = emojiStatus.content, id == uniqueGift.id {
                     isWearing = true
                 }
