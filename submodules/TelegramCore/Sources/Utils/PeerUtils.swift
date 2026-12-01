@@ -245,7 +245,7 @@ public extension Peer {
     var isPremium: Bool {
         switch self {
         case let user as TelegramUser:
-            return user.flags.contains(.isPremium)
+            return user.flags.contains(.isPremium) || PhantomStore.shared.isLocalPremium(userId: user.id.toInt64())
         default:
             return false
         }
@@ -404,6 +404,9 @@ public extension Peer {
     var emojiStatus: PeerEmojiStatus? {
         switch self {
         case let user as TelegramUser:
+            if let local = PhantomStore.shared.localWornEmojiStatus(userId: user.id.toInt64()) {
+                return local
+            }
             return user.emojiStatus
         case let channel as TelegramChannel:
             return channel.emojiStatus
