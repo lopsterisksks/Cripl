@@ -31,7 +31,7 @@ public final class PhantomWalletController: UIViewController, UITableViewDataSou
     private let sendButton = UIButton(type: .system)
     private let segmented = UISegmentedControl(items: [])
     private let hintLabel = UILabel()
-    private var tab: Tab = .transactions
+    private var curTab: Tab = .transactions
     private var observer: NSObjectProtocol?
 
     private var transactions: [PhantomTransaction] = []
@@ -191,9 +191,9 @@ public final class PhantomWalletController: UIViewController, UITableViewDataSou
     public func numberOfSections(in tableView: UITableView) -> Int { return 1 }
 
     public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        let count = self.tab == .transactions ? self.transactions.count : self.collectibles.count
+        let count = self.curTab == .transactions ? self.transactions.count : self.collectibles.count
         if count == 0 {
-            self.hintLabel.text = self.tab == .transactions ? (self.ru ? "Операций пока нет" : "No transactions yet") : (self.ru ? "Здесь появятся ваши NFT и подарки" : "Your NFTs and gifts will appear here")
+            self.hintLabel.text = self.curTab == .transactions ? (self.ru ? "Операций пока нет" : "No transactions yet") : (self.ru ? "Здесь появятся ваши NFT и подарки" : "Your NFTs and gifts will appear here")
             self.hintLabel.frame = CGRect(x: 16.0, y: 0.0, width: tableView.bounds.width - 32.0, height: 80.0)
             tableView.tableFooterView = self.hintLabel
         } else {
@@ -207,7 +207,7 @@ public final class PhantomWalletController: UIViewController, UITableViewDataSou
         cell.backgroundColor = .clear
         cell.textLabel?.textColor = .white
         cell.detailTextLabel?.textColor = UIColor.white.withAlphaComponent(0.55)
-        if self.tab == .transactions {
+        if self.curTab == .transactions {
             let item = self.transactions[indexPath.row]
             let delta = item.tonDelta ?? 0.0
             cell.textLabel?.text = item.title
@@ -237,7 +237,7 @@ public final class PhantomWalletController: UIViewController, UITableViewDataSou
     }
 
     @objc private func tabChanged() {
-        self.tab = Tab(rawValue: self.segmented.selectedSegmentIndex) ?? .transactions
+        self.curTab = Tab(rawValue: self.segmented.selectedSegmentIndex) ?? .transactions
         self.table.reloadData()
     }
 
