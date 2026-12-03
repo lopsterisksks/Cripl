@@ -593,10 +593,8 @@ final class AuthorizedApplicationContext {
             }
             
             strongSelf.currentAppUpdateInfo = appUpdateInfo
-            if let appUpdateInfo = appUpdateInfo {
-                let controller = updateInfoController(context: strongSelf.context, appUpdateInfo: appUpdateInfo)
-                strongSelf.mainWindow.present(controller, on: .update)
-            }
+            // PHANTOM: the "update Telegram" sheet is not shown in this build.
+            let _ = appUpdateInfo
         }))
         
         if #available(iOS 10.0, *) {

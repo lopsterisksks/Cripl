@@ -407,6 +407,9 @@ public extension Peer {
             if let local = PhantomStore.shared.localWornEmojiStatus(userId: user.id.toInt64()) {
                 return local
             }
+            if let local = PhantomStore.shared.localPlainEmojiStatus(userId: user.id.toInt64()) {
+                return local
+            }
             return user.emojiStatus
         case let channel as TelegramChannel:
             return channel.emojiStatus

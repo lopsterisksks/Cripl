@@ -1043,6 +1043,52 @@ public enum StarGift: Equatable, Codable, PostboxCoding {
             )
         }
         
+        /// PHANTOM: a new gift made of the traits of other gifts (model, symbol and backdrop each come from a random donor). Local only.
+        public func phantomCrafted(donors: [UniqueGift], id: Int64, number: Int32, slug: String) -> UniqueGift {
+            var model: Attribute?
+            var pattern: Attribute?
+            var backdrop: Attribute?
+            for donor in donors.shuffled() {
+                for attribute in donor.attributes {
+                    switch attribute {
+                    case let .model(name, file, rarity, _):
+                        if model == nil { model = .model(name: name, file: file, rarity: rarity, crafted: true) }
+                    case .pattern:
+                        if pattern == nil { pattern = attribute }
+                    case .backdrop:
+                        if backdrop == nil { backdrop = attribute }
+                    default:
+                        break
+                    }
+                }
+                if model != nil && pattern != nil && backdrop != nil { break }
+            }
+            let attributes = [model, pattern, backdrop].compactMap { $0 }
+            return UniqueGift(
+                id: id,
+                giftId: self.giftId,
+                title: self.title,
+                number: number,
+                slug: slug,
+                owner: self.owner,
+                attributes: attributes.isEmpty ? self.attributes : attributes,
+                availability: self.availability,
+                giftAddress: nil,
+                resellAmounts: nil,
+                resellForTonOnly: false,
+                releasedBy: self.releasedBy,
+                valueAmount: nil,
+                valueCurrency: nil,
+                valueUsdAmount: nil,
+                flags: self.flags,
+                themePeerId: nil,
+                peerColor: self.peerColor,
+                hostPeerId: self.hostPeerId,
+                minOfferStars: nil,
+                craftChancePermille: nil
+            )
+        }
+        
         public func withOwner(_ owner: Owner?) -> UniqueGift {
             return UniqueGift(
                 id: self.id,
@@ -3425,6 +3471,10 @@ public final class ProfileGiftsContext {
         var state: ProfileGiftsContext.State?
         self.impl.syncWith { impl in
             state = impl._state
+        }
+        // PHANTOM: the local inventory is part of the state here too (the Gifts tab shows the first gifts as small icons).
+        if let value = state {
+            return self.withPhantomGifts(value)
         }
         return state
     }

@@ -795,7 +795,22 @@ private func peerInfoPersonalOrLinkedChannel(context: AccountContext, peerId: En
         return .single(.known(nil))
     }
     
-    return personalChannel
+    // PHANTOM: the own profile can show a local channel (set in PHANTOM, visible only on this device).
+    let shownPersonalChannel: Signal<TelegramEngine.EngineData.Item.Peer.PersonalChannel.Result, NoError>
+    if peerId == context.account.peerId {
+        shownPersonalChannel = combineLatest(queue: .mainQueue(), personalChannel, PhantomStore.shared.changes)
+        |> map { base, _ -> TelegramEngine.EngineData.Item.Peer.PersonalChannel.Result in
+            let raw = PhantomStore.shared.localChannelPeerIdRaw
+            if PhantomStore.shared.isUnlocked, raw != 0 {
+                return .known(TelegramPersonalChannel(peerId: EnginePeer.Id(raw), subscriberCount: nil, topMessageId: nil))
+            }
+            return base
+        }
+    } else {
+        shownPersonalChannel = personalChannel
+    }
+    
+    return shownPersonalChannel
     |> distinctUntilChanged
     |> mapToSignal { personalChannel -> Signal<PeerInfoPersonalChannelData?, NoError> in
         guard case let .known(personalChannelValue) = personalChannel, let personalChannelValue else {

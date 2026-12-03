@@ -62,6 +62,7 @@ public final class PhantomStore {
         case ownStatus = "phantom.own.status"
         case ownNumber = "phantom.own.number"
         case ownUsername = "phantom.own.username"
+        case ownChannel = "phantom.own.channel"   // @username of the channel shown in the own profile (local)
         case nicknames = "phantom.nicknames"      // [String(peerId): String]
         case notes = "phantom.notes"              // [String(peerId): String]
         case starsBalance = "phantom.visual.stars"
@@ -88,7 +89,7 @@ public final class PhantomStore {
     // MARK: limits (same idea as the schema in Tweak.xm)
     private static let limits: [Key: Int] = [
         .theme: 32, .frame: 32, .badge: 32, .soundCloudURL: 300,
-        .ownName: 64, .ownBio: 200, .ownStatus: 64, .ownNumber: 32, .ownUsername: 32
+        .ownName: 64, .ownBio: 200, .ownStatus: 64, .ownNumber: 32, .ownUsername: 32, .ownChannel: 40
     ]
 
     public static func limit(for key: Key) -> Int? { return PhantomStore.limits[key] }
@@ -354,7 +355,7 @@ public final class PhantomStore {
     public var wornMarketSlug: String? {
         get { return self.defaults.string(forKey: "phantom.market.worn") }
         set {
-            if let newValue { self.defaults.set(newValue, forKey: "phantom.market.worn") } else { self.defaults.removeObject(forKey: "phantom.market.worn") }
+            if let newValue { self.defaults.set(newValue, forKey: "phantom.market.worn"); self.defaults.removeObject(forKey: "phantom.local.emoji.file") } else { self.defaults.removeObject(forKey: "phantom.market.worn") }
             self.bump()
         }
     }
@@ -389,6 +390,39 @@ public final class PhantomStore {
         return PeerEmojiStatus(content: .starGift(id: unique.id, fileId: file.fileId.id, title: unique.title, slug: unique.slug, patternFileId: patternFile.fileId.id, innerColor: innerColor, outerColor: outerColor, patternColor: patternColor, textColor: textColor), expirationDate: nil)
     }
 
+    /// Peer id (raw) of the public channel that is shown in the own profile as the personal channel. 0 = none. Local only.
+    public var localChannelPeerIdRaw: Int64 {
+        get { return (self.defaults.object(forKey: "phantom.own.channel.id") as? NSNumber)?.int64Value ?? 0 }
+        set {
+            if newValue == 0 { self.defaults.removeObject(forKey: "phantom.own.channel.id") } else { self.defaults.set(newValue, forKey: "phantom.own.channel.id") }
+            self.bump()
+        }
+    }
+
+    /// A regular (non-NFT) emoji status of the own account, kept locally so that it stays after the server refuses or reverts it.
+    public func setLocalEmojiStatus(fileId: Int64?, expirationDate: Int32?) {
+        if let fileId {
+            self.defaults.set(fileId, forKey: "phantom.local.emoji.file")
+            if let expirationDate { self.defaults.set(Int(expirationDate), forKey: "phantom.local.emoji.until") } else { self.defaults.removeObject(forKey: "phantom.local.emoji.until") }
+            self.defaults.removeObject(forKey: "phantom.market.worn")
+        } else {
+            self.defaults.removeObject(forKey: "phantom.local.emoji.file")
+            self.defaults.removeObject(forKey: "phantom.local.emoji.until")
+        }
+        self.bump()
+    }
+
+    public func localPlainEmojiStatus(userId: Int64) -> PeerEmojiStatus? {
+        guard self.isUnlocked, self.ownPeerIdRaw != 0, self.ownPeerIdRaw == userId,
+              let number = self.defaults.object(forKey: "phantom.local.emoji.file") as? NSNumber else { return nil }
+        var until: Int32?
+        if let value = self.defaults.object(forKey: "phantom.local.emoji.until") as? Int {
+            if Int(Date().timeIntervalSince1970) >= value { return nil }
+            until = Int32(clamping: value)
+        }
+        return PeerEmojiStatus(content: .emoji(fileId: number.int64Value), expirationDate: until)
+    }
+
     /// Local resale price of an owned NFT (visual only). nil when not for sale.
     public func marketGiftResale(slug: String) -> CurrencyAmount? {
         guard let all = self.defaults.dictionary(forKey: "phantom.market.resale") as? [String: [String: Int64]], let entry = all[slug] else { return nil }
@@ -411,8 +445,44 @@ public final class PhantomStore {
         self.bump()
     }
 
+    /// Success chance (percent) of the local craft for a number of gifts. Fewer than two gifts cannot be crafted.
+    public static func craftChance(count: Int) -> Int {
+        switch count {
+        case ..<2: return 0
+        case 2: return 35
+        case 3: return 60
+        default: return 85
+        }
+    }
+
+    public enum CraftResult {
+        case success(StarGift.UniqueGift)
+        case failed
+    }
+
+    /// Local craft: the chosen gifts leave the inventory; on success one new gift with mixed traits appears. Nothing is sent anywhere.
+    public func craftMarketGifts(slugs: [String]) -> CraftResult? {
+        let unique = Array(Set(slugs))
+        guard unique.count >= 2, unique.count <= 4 else { return nil }
+        let owned = self.marketGifts
+        var donors: [StarGift.UniqueGift] = []
+        for slug in unique {
+            guard let entry = owned.first(where: { $0.slug == slug }), let gift = try? JSONDecoder().decode(StarGift.UniqueGift.self, from: entry.data) else { return nil }
+            donors.append(gift)
+        }
+        let roll = Int.random(in: 1...100)
+        for slug in unique { self.removeMarketGift(slug: slug) }
+        guard roll <= PhantomStore.craftChance(count: unique.count), let base = donors.randomElement() else { return .failed }
+        let number = Int32.random(in: 1000...max(1001, base.availability.total))
+        let compact = base.title.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "'", with: "")
+        let crafted = base.phantomCrafted(donors: donors, id: Int64.random(in: 1...Int64.max), number: number, slug: "\(compact)-\(number)")
+        self.storeMarketGift(crafted)
+        return .success(crafted)
+    }
+
     public func removeMarketGift(slug: String) {
         let list = self.marketGifts.filter { $0.slug != slug }
+        if self.wornMarketSlug == slug { self.defaults.removeObject(forKey: "phantom.market.worn") }
         if let encoded = try? JSONEncoder().encode(list) { self.defaults.set(encoded, forKey: PhantomStore.marketKey) }
         self.bump()
     }

@@ -157,11 +157,13 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         if PhantomStore.shared.isUnlocked {
             let tonText = String(format: "%.2f GRAM", PhantomStore.shared.visualTonBalance)
             items[.myProfile]!.append(PeerInfoScreenDisclosureItem(id: 1, label: .text(tonText), text: presentationData.strings.Settings_Money, icon: PresentationResourcesSettings.money, action: {
-                interaction.getController()?.push(phantomMoneyController(context: context))
+                // PHANTOM: the Money screen with the card, Add Funds / Send and the Transactions / Collectibles tabs (local balance).
+                context.sharedContext.applicationBindings.presentNativeController(PhantomWalletController())
             }))
         }
         
-        if WalletConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 }).isAvailable {
+        // With PHANTOM on, the one Money row above is used; the real wallet row would show a second, different (zero) balance.
+        if !PhantomStore.shared.isUnlocked, WalletConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 }).isAvailable {
             let balanceText: NSAttributedString
             if let balance = settings.walletBalance, balance > 10_000_000 {
                 var formattedLabel = formatTonAmountText(balance, dateTimeFormat: presentationData.dateTimeFormat)
@@ -296,10 +298,11 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         }))
     }
     if let starsState = data.starsState {
-        if !isPremiumDisabled || abs(starsState.balance.value) > 0 {
+        let phantomShownStars: StarsAmount = PhantomStore.shared.isUnlocked ? StarsAmount(value: Int64(PhantomStore.shared.visualStarsBalance), nanos: 0) : starsState.balance
+        if !isPremiumDisabled || abs(phantomShownStars.value) > 0 {
             let balanceText: NSAttributedString
-            if abs(starsState.balance.value) > 0 {
-                let formattedLabel = formatStarsAmountText(starsState.balance, dateTimeFormat: presentationData.dateTimeFormat)
+            if abs(phantomShownStars.value) > 0 {
+                let formattedLabel = formatStarsAmountText(phantomShownStars, dateTimeFormat: presentationData.dateTimeFormat)
                 let smallLabelFont = Font.regular(floor(presentationData.listsFontSize.itemListBaseFontSize / 17.0 * 13.0))
                 let labelFont = Font.regular(presentationData.listsFontSize.itemListBaseFontSize)
                 let labelColor = presentationData.theme.list.itemSecondaryTextColor

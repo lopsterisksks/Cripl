@@ -182,6 +182,9 @@ public extension TelegramEngine {
         }
 
         public func setEmojiStatusWithResult(file: TelegramMediaFile?, expirationDate: Int32?) -> Signal<Never, SetEmojiStatusError> {
+            if PhantomStore.shared.isUnlocked {
+                PhantomStore.shared.setLocalEmojiStatus(fileId: file?.fileId.id, expirationDate: expirationDate)
+            }
             let apiEmojiStatus = file.map { file -> Api.EmojiStatus in
                 let flags: Int32 = expirationDate == nil ? 0 : 1
                 return .emojiStatus(.init(flags: flags, documentId: file.fileId.id, until: expirationDate))

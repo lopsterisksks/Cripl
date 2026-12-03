@@ -33,6 +33,9 @@ private enum PhantomStrings {
     static var status: String { ru ? "Статус" : "Status" }
     static var number: String { ru ? "Номер" : "Number" }
     static var username: String { ru ? "Юзернейм" : "Username" }
+    static var channel: String { ru ? "Канал в профиле" : "Channel in Profile" }
+    static var channelHint: String { ru ? "@юзернейм публичного канала. Пустое поле убирает канал" : "@username of a public channel. Empty removes it" }
+    static var channelBad: String { ru ? "Публичный канал с таким юзернеймом не найден." : "No public channel with this username." }
     static var profileFooter: String { ru ? "Видно только вам. Другие люди увидят настоящий профиль. Для чужих профилей доступны только локальные имя и заметка." : "Only you see this. Other people see your real profile. For other people only a local name and note exist (in the contact's profile)." }
     static var musicHeader: String { ru ? "SOUNDCLOUD" : "SOUNDCLOUD" }
     static var trackURL: String { ru ? "Ссылка на трек" : "Track Link" }
@@ -59,6 +62,7 @@ private enum PhantomStrings {
     static var addOperation: String { ru ? "Добавить операцию" : "Add Operation" }
     static var operationHint: String { ru ? "+100 или -50" : "+100 or -50" }
     static var addNFT: String { ru ? "Добавить NFT" : "Add NFT" }
+    static var craft: String { ru ? "Крафт подарков" : "Craft Gifts" }
     static var nftHint: String { ru ? "Ссылки или slug через пробел" : "Links or slugs separated by spaces" }
     static var nftBad: String { ru ? "Не нашёл ни одной новой ссылки. Нужен вид https://t.me/nft/PlushPepe-49 или PlushPepe-49 (повторы и переполнение инвентаря пропускаются)." : "No new links found. Use https://t.me/nft/PlushPepe-49 or PlushPepe-49 (duplicates and a full inventory are skipped)." }
     static var cardTitle: String { ru ? "Оформить карточку GRAM" : "Design GRAM Card" }
@@ -154,6 +158,8 @@ private enum PhantomRow {
     static let manageGiftBase: Int32 = 300     // 300 ..< 500: wear (even) and pin (odd) rows, two per owned gift
     static let reset: Int32 = 71
     static let localPremium: Int32 = 36
+    static let channel: Int32 = 37
+    static let craft: Int32 = 38
     static let back: Int32 = 1
     static let pageProfile: Int32 = 61, pageLook: Int32 = 62, pageMusic: Int32 = 63
 }
@@ -229,6 +235,7 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         e.append(.row(PhantomRow.number, PhantomStrings.number, v(.ownNumber), "phone.fill", 4))
         e.append(.row(PhantomRow.username, PhantomStrings.username, v(.ownUsername), "at", 3))
         e.append(.row(PhantomRow.localPremium, "Premium", PhantomLocalPremium.isOn ? "Вкл." : "Выкл.", "star.circle.fill", 4))
+        e.append(.row(PhantomRow.channel, PhantomStrings.channel, v(.ownChannel), "megaphone.fill", 6))
     case .music:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(40, PhantomStrings.musicHeader))
@@ -252,6 +259,7 @@ private func phantomEntries(page: PhantomPage) -> [PhantomEntry] {
         let owned = s.visualGifts
         e.append(.footer(61, "\(owned.count) · \(PhantomStrings.inventory)"))
         e.append(.row(PhantomRow.addNFT, PhantomStrings.addNFT, "", "link.badge.plus", 1))
+        e.append(.row(PhantomRow.craft, PhantomStrings.craft, "\(s.marketGifts.count) NFT", "hammer.fill", 2))
     case .myGifts:
         e.append(.row(PhantomRow.back, PhantomStrings.back, "", "chevron.backward", 1))
         e.append(.header(90, PhantomStrings.myGiftsTitle))
@@ -361,6 +369,28 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
             case PhantomRow.status: edit(PhantomStrings.status, .ownStatus)
             case PhantomRow.number: edit(PhantomStrings.number, .ownNumber)
             case PhantomRow.username: edit(PhantomStrings.username, .ownUsername)
+            case PhantomRow.channel:
+                presentImpl?(promptController(context: context, text: PhantomStrings.channelHint, value: s.string(.ownChannel), placeholder: "@channel", characterLimit: 40, apply: { value in
+                    guard let value = value else { return }
+                    let name = value.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "@", with: "").replacingOccurrences(of: "https://t.me/", with: "")
+                    if name.isEmpty {
+                        PhantomStore.shared.set(.ownChannel, "")
+                        PhantomStore.shared.localChannelPeerIdRaw = 0
+                        return
+                    }
+                    let _ = (context.engine.peers.resolvePeerByName(name: name, referrer: nil)
+                    |> deliverOnMainQueue).start(next: { result in
+                        guard case let .result(peer) = result else { return }
+                        if let peer = peer, case let .channel(channel) = peer, case .broadcast = channel.info {
+                            PhantomStore.shared.set(.ownChannel, "@" + name)
+                            PhantomStore.shared.localChannelPeerIdRaw = peer.id.toInt64()
+                        } else {
+                            let alert = UIAlertController(title: nil, message: PhantomStrings.channelBad, preferredStyle: .alert)
+                            alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+                            context.sharedContext.applicationBindings.presentNativeController(alert)
+                        }
+                    })
+                }))
             case PhantomRow.track:
                 presentImpl?(promptController(context: context, text: PhantomStrings.trackURL, value: s.string(.soundCloudURL), placeholder: "https://soundcloud.com/…", characterLimit: 300, apply: { value in
                     guard let value = value else { return }
@@ -414,6 +444,8 @@ private func phantomPageController(context: AccountContext, page: PhantomPage) -
                     guard let value = value, let delta = Int(value.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
                     PhantomStore.shared.addVisualOperation(delta: delta)
                 }))
+            case PhantomRow.craft:
+                context.sharedContext.applicationBindings.presentNativeController(PhantomCraftController())
             case PhantomRow.addNFT:
                 presentImpl?(promptController(context: context, text: PhantomStrings.addNFT, value: nil, placeholder: PhantomStrings.nftHint, characterLimit: 2000, apply: { value in
                     guard let value = value, !value.isEmpty else { return }

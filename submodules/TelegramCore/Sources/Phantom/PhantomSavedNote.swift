@@ -21,7 +21,7 @@ public func phantomAddSavedPurchaseNote(account: Account, title: String, price: 
         if let gift {
             // A real gift service message (the gift picture and the "owner" look), not a plain text line.
             let owned = gift.withResellAmounts(nil).withOwner(.peerId(peerId))
-            action = .starGiftUnique(gift: .unique(owned), isUpgrade: false, isTransferred: false, savedToProfile: true, canExportDate: nil, transferStars: nil, isRefunded: false, isPrepaidUpgrade: false, peerId: peerId, senderId: peerId, savedId: nil, resaleAmount: CurrencyAmount(amount: StarsAmount(value: price, nanos: 0), currency: isTon ? .ton : .stars), canTransferDate: nil, canResaleDate: nil, dropOriginalDetailsStars: nil, assigned: true, fromOffer: false, canCraftAt: nil, isCrafted: false, text: nil, entities: nil, nameHidden: false)
+            action = .starGiftUnique(gift: .unique(owned), isUpgrade: false, isTransferred: false, savedToProfile: true, canExportDate: nil, transferStars: nil, isRefunded: false, isPrepaidUpgrade: false, peerId: peerId, senderId: peerId, savedId: nil, resaleAmount: CurrencyAmount(amount: StarsAmount(value: price, nanos: 0), currency: isTon ? .ton : .stars), canTransferDate: nil, canResaleDate: nil, dropOriginalDetailsStars: nil, assigned: false, fromOffer: false, canCraftAt: nil, isCrafted: false, text: nil, entities: nil, nameHidden: false)
             flags = [.Incoming]
         } else {
             action = .customText(text: text, entities: [], additionalAttributes: nil)

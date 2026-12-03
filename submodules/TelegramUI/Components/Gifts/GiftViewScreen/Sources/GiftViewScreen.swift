@@ -1832,6 +1832,13 @@ private final class GiftViewSheetContent: CombinedComponent {
                     guard let peerId = peerIds.first else {
                         return .complete()
                     }
+                    // PHANTOM: an NFT from the local inventory is handed over locally: it leaves the inventory and an outgoing gift message appears in the chat.
+                    if PhantomStore.shared.isUnlocked, PhantomStore.shared.marketGifts.contains(where: { $0.slug == gift.slug }) {
+                        PhantomStore.shared.removeMarketGift(slug: gift.slug)
+                        return phantomAddOutgoingUniqueGiftMessage(account: context.account, toPeerId: peerId, gift: gift)
+                        |> castError(TransferStarGiftError.self)
+                    }
+                    
                     Queue.mainQueue().after(2.5, {
                         if transferStars > 0 {
                             context.starsContext?.load(force: true)
@@ -2468,7 +2475,32 @@ private final class GiftViewSheetContent: CombinedComponent {
             if PhantomStore.shared.isUnlocked {
                 if let price = acceptedPrice ?? uniqueGift.resellAmounts?.first, PhantomStore.shared.buyVisualMarketGift(slug: uniqueGift.slug, price: price.amount.value, isTon: price.currency == .ton, unique: uniqueGift) {
                     let _ = phantomAddSavedPurchaseNote(account: context.account, title: giftTitle, price: price.amount.value, isTon: price.currency == .ton, gift: uniqueGift).start()
-                    controller.dismiss()
+                    // PHANTOM: the same feedback as a real purchase: confetti, the gift animation and the amount that was spent.
+                    var phantomAnimationFile: TelegramMediaFile?
+                    for attribute in uniqueGift.attributes {
+                        if case let .model(_, file, _, _) = attribute {
+                            phantomAnimationFile = file
+                            break
+                        }
+                    }
+                    let phantomSpent: String = price.currency == .ton ? String(format: "−%.2f TON", Double(price.amount.value) / 1_000_000_000.0) : "−\(price.amount.value) ★"
+                    if let navigationController = controller.navigationController as? NavigationController {
+                        controller.dismissAnimated()
+                        navigationController.view.addSubview(ConfettiView(frame: navigationController.view.bounds))
+                        Queue.mainQueue().after(0.5, {
+                            if let lastController = navigationController.viewControllers.last as? ViewController, let phantomAnimationFile {
+                                let resultController = UndoOverlayController(
+                                    presentationData: presentationData,
+                                    content: .sticker(context: context, file: phantomAnimationFile, loop: false, title: presentationData.strings.Gift_View_Resale_SuccessYou_Title, text: presentationData.strings.Gift_View_Resale_SuccessYou_Text(giftTitle).string + "\n" + phantomSpent, undoText: nil, customAction: nil),
+                                    elevatedLayout: !(lastController is ChatController),
+                                    action: { _ in return true }
+                                )
+                                lastController.present(resultController, in: .current)
+                            }
+                        })
+                    } else {
+                        controller.dismiss()
+                    }
                 } else {
                     controller.present(textAlertController(context: context, title: nil, text: "Недостаточно средств", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})], parseMarkdown: true), in: .window(.root))
                 }

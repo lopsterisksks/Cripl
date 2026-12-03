@@ -217,6 +217,13 @@ public extension TelegramEngine {
         }
         
         public func getUniqueStarGift(slug: String) -> Signal<StarGift.UniqueGift, GetUniqueStarGiftError> {
+            // PHANTOM: an NFT that lives in the local inventory is shown as owned by the own account (pinned / worn / opened by link).
+            if PhantomStore.shared.isUnlocked, PhantomStore.shared.ownPeerIdRaw != 0,
+               let entry = PhantomStore.shared.marketGifts.first(where: { $0.slug == slug }),
+               let stored = try? JSONDecoder().decode(StarGift.UniqueGift.self, from: entry.data) {
+                let owned = stored.withResellAmounts(PhantomStore.shared.marketGiftResale(slug: slug).flatMap { [$0] }).withOwner(.peerId(EnginePeer.Id(PhantomStore.shared.ownPeerIdRaw)))
+                return .single(owned)
+            }
             return _internal_getUniqueStarGift(account: self.account, slug: slug)
         }
         
